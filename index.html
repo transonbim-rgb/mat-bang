@@ -317,6 +317,9 @@ function draw() {
     t.push(`<text x="${r.x + r.w / 2}" y="${r.y - 4 * px}" font-size="${11 * px}" text-anchor="middle" fill="var(--acc)">${r.w.toFixed(2)} m</text><text x="${r.x - 4 * px}" y="${r.y + r.h / 2}" font-size="${11 * px}" text-anchor="end" fill="var(--acc)">${r.h.toFixed(2)} m</text>`); }
   if (drag && drag.k === 'box') { const a = drag.p, b = drag.q, cross = b.x < a.x;
     t.push(`<rect x="${Math.min(a.x, b.x)}" y="${Math.min(a.y, b.y)}" width="${Math.abs(b.x - a.x)}" height="${Math.abs(b.y - a.y)}" fill="${cross ? 'rgba(47,111,94,.08)' : 'rgba(59,142,196,.08)'}" stroke="${cross ? 'var(--acc)' : '#3b8ec4'}" stroke-width="${1.5 * px}" ${cross ? `stroke-dasharray="${5 * px} ${3 * px}"` : ''}/>`); }
+  if (tool === 'copy' && cp && cp.base) { const b = cp.base, c = cp.cur || b, dx = c.x - b.x, dy = c.y - b.y;
+    objBoxes(fl).filter(q => cp.ids.has(q[0])).forEach(([, x0, y0, x1, y1]) => t.push(`<rect x="${x0 + dx}" y="${y0 + dy}" width="${x1 - x0}" height="${y1 - y0}" fill="rgba(47,111,94,.08)" stroke="var(--acc)" stroke-width="${1.5 * px}" stroke-dasharray="${5 * px} ${3 * px}" pointer-events="none"/>`));
+    t.push(`<line x1="${b.x}" y1="${b.y}" x2="${c.x}" y2="${c.y}" stroke="var(--acc)" stroke-width="${px}" stroke-dasharray="${3 * px}" pointer-events="none"/><circle cx="${b.x}" cy="${b.y}" r="${4 * px}" fill="var(--acc)" pointer-events="none"/>`); }
   if (drag && drag.k === 'new') { const q = drag.rect; t.push(`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="none" stroke="var(--acc)" stroke-dasharray="${4 * px}" stroke-width="${2 * px}"/>`); }
   svg.innerHTML = t.join('');
   panels();
@@ -334,8 +337,8 @@ svg.addEventListener('pointerdown', e => {
   // Trượt khung nhìn: chuột phải / giữa, hoặc giữ phím Space + kéo chuột trái
   if (spaceDown || e.button === 1 || e.button === 2) { drag = {k:'pan', sx:e.clientX, sy:e.clientY, vb:vb.slice()}; return; }
   // Trên cảm ứng: chờ nhấc ngón mới đặt nội thất / cửa, để chụm 2 ngón không đặt nhầm
-  if ((e.pointerType === 'touch' && /noithat|cua_di|cua_so/.test(tool)) || (tool === 'note' && e.button === 0)) { e.preventDefault(); drag = {k:'tap', p}; return; }
-  if ((tool === 'noithat' || tool === 'note') && e.button === 0) { place(p); return; }
+  if ((e.pointerType === 'touch' && /noithat|cua_di|cua_so|copy/.test(tool)) || (tool === 'note' && e.button === 0)) { e.preventDefault(); drag = {k:'tap', p}; return; }
+  if ((tool === 'noithat' || tool === 'note' || tool === 'copy') && e.button === 0) { place(p); return; }
   if (tool === 'line' && e.button === 0) { const a = {x:Math.round(p.x * 20) / 20, y:Math.round(p.y * 20) / 20}; drag = {k:'line', a, b:{...a}}; return; }
   if (tool === 'thang' && e.button === 0) { const a = {x:Math.round(p.x * 20) / 20, y:Math.round(p.y * 20) / 20}; drag = {k:'stair', a, b:{...a}}; return; }
   if (el.dataset.le && e.button === 0) { const [id, i] = el.dataset.le.split(','), l = fl.lines.find(q => q.id === id); commit(); drag = {k:'lend', l, i:+i, o:{...l}}; return; }
@@ -383,6 +386,7 @@ function endEdit(ok) { if (!edNote) return; const {n, isNew} = edNote, ed = $('n
   if (ok && v) { if (!isNew && v !== n.text) commit(); n.text = v; } else if (isNew) { F().notes = F().notes.filter(q => q !== n); undo.pop(); sel = null; }
   draw(); save(); }
 function place(p) { const fl = F();
+  if (tool === 'copy') { copyClick(p); return; }
   if (tool === 'note') { commit(); const n = {id:uid(), x:r2(Math.round(p.x * 20) / 20), y:r2(Math.round(p.y * 20) / 20), text:'', s:0.32}; fl.notes.push(n); sel = n.id; ms.clear(); draw(); editNote(n, true); return; }
   if (tool === 'noithat') { commit(); const f = N(fkey, r2(Math.round(p.x * 20) / 20), r2(Math.round(p.y * 20) / 20), 0); fl.furn.push(f); sel = f.id; ms.clear(); draw(); save(); return; }
   const ws = RW(fl), i = wallAt(ws, p.x, p.y, COARSE ? 0.6 : 0.4); if (i < 0) { toast('Bấm gần một bức tường để đặt cửa'); return; }
@@ -405,6 +409,7 @@ svg.addEventListener('pointermove', e => {
   if (pinch && tp.size >= 2) { const [a, b] = [...tp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = pinch.d / d;
     const rc = svg.getBoundingClientRect(), w = pinch.vb[2] * k, h = pinch.vb[3] * k, s = Math.max(w / rc.width, h / rc.height);
     vb = [pinch.m0.x - (m[0] - rc.left - (rc.width - w / s) / 2) * s, pinch.m0.y - (m[1] - rc.top - (rc.height - h / s) / 2) * s, w, h]; draw(); return; }
+  if (!drag && tool === 'copy' && cp && cp.base) { const q = pt(e); cp.cur = {x:r2(Math.round(q.x * 20) / 20), y:r2(Math.round(q.y * 20) / 20)}; draw(); return; }
   if (!drag) return; const p = pt(e);
   if (drag.k === 'tap') return;
   if (drag.k === 'rbox') { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return; sel = null; ms.clear(); drag = {k:'box', p:drag.p, q:p}; }
@@ -428,16 +433,30 @@ svg.addEventListener('pointermove', e => {
 function boxSelect(d) {
   const fl = F(), a = d.p, b = d.q, X0 = Math.min(a.x, b.x), X1 = Math.max(a.x, b.x), Y0 = Math.min(a.y, b.y), Y1 = Math.max(a.y, b.y), cross = b.x < a.x;
   if (X1 - X0 < 0.05 && Y1 - Y0 < 0.05) return;
-  const bb = [...fl.rooms.map(r => [r.id, r.x, r.y, r.x + r.w, r.y + r.h]),
+  const bb = objBoxes(fl);
+  const hit = bb.filter(([, x0, y0, x1, y1]) => cross ? (x0 < X1 && x1 > X0 && y0 < Y1 && y1 > Y0) : (x0 >= X0 && x1 <= X1 && y0 >= Y0 && y1 <= Y1)).map(q => q[0]);
+  const s = selIds(); if (d.rem) hit.forEach(id => s.delete(id)); else hit.forEach(id => s.add(id));
+  ms = new Set(s); sel = [...ms].pop() || null; if (ms.size === 1) ms.clear();
+}
+// Khung bao của mọi đối tượng trên tầng: [id, x0, y0, x1, y1]
+function objBoxes(fl) {
+  return [...fl.rooms.map(r => [r.id, r.x, r.y, r.x + r.w, r.y + r.h]),
     ...fl.furn.map(u => { const f = FURN[u.k] || [0, 0.5, 0.5], s = (u.rot || 0) % 180 ? [f[2], f[1]] : [f[1], f[2]]; return [u.id, u.x - s[0] / 2, u.y - s[1] / 2, u.x + s[0] / 2, u.y + s[1] / 2]; }),
     ...fl.ops.map(o => [o.id, o.x - o.rong / 2, o.y - o.rong / 2, o.x + o.rong / 2, o.y + o.rong / 2]),
     ...fl.lines.map(l => [l.id, Math.min(l.x1, l.x2), Math.min(l.y1, l.y2), Math.max(l.x1, l.x2), Math.max(l.y1, l.y2)]),
     ...fl.notes.map(n => [n.id, n.x, n.y - n.s, n.x + noteW(n), n.y + n.s * 0.2]),
     ...fl.stairs.map(s => { const h = (s.w || 1) / 2, xs = s.pts.map(q => q[0]), ys = s.pts.map(q => q[1]); return [s.id, Math.min(...xs) - h, Math.min(...ys) - h, Math.max(...xs) + h, Math.max(...ys) + h]; })];
-  const hit = bb.filter(([, x0, y0, x1, y1]) => cross ? (x0 < X1 && x1 > X0 && y0 < Y1 && y1 > Y0) : (x0 >= X0 && x1 <= X1 && y0 >= Y0 && y1 <= Y1)).map(q => q[0]);
-  const s = selIds(); if (d.rem) hit.forEach(id => s.delete(id)); else hit.forEach(id => s.add(id));
-  ms = new Set(s); sel = [...ms].pop() || null; if (ms.size === 1) ms.clear();
 }
+// ---------- Sao chép (C): bấm điểm gốc → bấm điểm đặt, bấm tiếp để sao thêm, Esc để thôi ----------
+let cp = null;
+function startCopy() { const ids = selIds(); if (!ids.size) { toast('Chọn đối tượng cần sao chép trước, rồi bấm C'); return; } cp = {ids, base:null, cur:null}; setTool('copy'); }
+function copyClick(p) { const q = {x:r2(Math.round(p.x * 20) / 20), y:r2(Math.round(p.y * 20) / 20)};
+  if (!cp.base) { cp.base = q; cp.cur = q; $('hint').textContent = 'Bấm điểm đặt bản sao · bấm tiếp để sao thêm · Esc để thôi'; draw(); return; }
+  const dx = r2(q.x - cp.base.x), dy = r2(q.y - cp.base.y); if (!dx && !dy) return; const fl = F(); commit();
+  const mv = it => { const c = JSON.parse(JSON.stringify(it)); c.id = uid();
+    if (c.pts) c.pts = c.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); else if ('x1' in c) { c.x1 = r2(c.x1 + dx); c.y1 = r2(c.y1 + dy); c.x2 = r2(c.x2 + dx); c.y2 = r2(c.y2 + dy); } else { c.x = r2(c.x + dx); c.y = r2(c.y + dy); } return c; };
+  ['rooms', 'furn', 'ops', 'lines', 'notes', 'stairs'].forEach(k => fl[k].filter(it => cp.ids.has(it.id)).forEach(it => fl[k].push(mv(it))));
+  toast('Đã sao chép ' + cp.ids.size + ' đối tượng'); draw(); save(); }
 function endTouch(e) { tp.delete(e.pointerId); if (pinch) { if (tp.size < 2) { pinch = null; drag = null; } return true; } return false; }
 svg.addEventListener('pointercancel', e => { endTouch(e); cancelDrag(); draw(); });
 svg.addEventListener('pointerup', e => {
@@ -473,6 +492,7 @@ document.addEventListener('keydown', e => { if (/INPUT|SELECT/.test(document.act
   if (e.ctrlKey || e.altKey || e.metaKey) { if (e.ctrlKey && e.key === 'z') doUndo(); if (e.ctrlKey && e.key === 'y') doRedo(); return; }
   const hk = {q:'phong', d:'cua_di', s:'cua_so', l:'line', n:'note', t:'thang'}[e.key.toLowerCase()]; if (hk) setTool(hk);
   if (e.key.toLowerCase() === 'e') del();
+  if (e.key.toLowerCase() === 'c') startCopy();
   if (e.key === 'Delete' || e.key === 'Backspace') del(); if (e.key === 'r' || e.key === 'R') rot(); if (e.key === 'Escape') setTool('chon'); if (e.ctrlKey && e.key === 'z') doUndo(); if (e.ctrlKey && e.key === 'y') doRedo(); });
 // ---------- Thanh công cụ: mỗi nhóm công năng là một icon, bấm để mở menu icon ----------
 const IC = {
@@ -484,7 +504,7 @@ const IC = {
   del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>', undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', xem:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', v3d:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/>',
-  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', thang:'<path d="M3 20h5v-5h5v-5h5V5h3"/>', ghi:'<path d="M3 21l8-8"/><circle cx="3" cy="21" r=".6"/><path d="M12 4h9M16.5 4v11"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', thang:'<path d="M3 20h5v-5h5v-5h5V5h3"/>', ghi:'<path d="M3 21l8-8"/><circle cx="3" cy="21" r=".6"/><path d="M12 4h9M16.5 4v11"/>',
   line:'<path d="M5 19L19 5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>', note:'<path d="M5 5h14M12 5v14M9 19h6"/>', sheetL:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   sheetR:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', xuat:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>'};
 const svgI = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ''}</svg>`;
@@ -499,7 +519,7 @@ const TB = [
   {g:'cua', ic:'cua', lb:'Cửa, thang', on:() => /^cua|thang/.test(tool), items:[['cua_di', 'Cửa đi (D)'], ['cua_so', 'Cửa sổ (S)'], ['thang', 'Thang: kéo theo hướng đi lên (T)']]},
   {g:'nt', ic:'noithat', lb:'Nội thất', on:() => tool === 'noithat', items:fgroups.map(k => k === '-' ? '-' : ['f:' + k, FURN[k][0]])},
   {g:'ghi', ic:'ghi', lb:'Ghi chú', on:() => tool === 'line' || tool === 'note', items:[['line', 'Vẽ đường (L)'], ['note', 'Ghi chú chữ (N)']]},
-  {g:'sua', ic:'sua', lb:'Sửa', items:[['rot', 'Xoay 90° (R)'], ['del', 'Xóa (E)'], ['redo', 'Làm lại (Ctrl+Y)']]},
+  {g:'sua', ic:'sua', lb:'Sửa', on:() => tool === 'copy', items:[['copy', 'Sao chép (C)'], ['rot', 'Xoay 90° (R)'], ['del', 'Xóa (E)'], ['redo', 'Làm lại (Ctrl+Y)']]},
   {a:'undo', ic:'undo', lb:'Hoàn tác', tip:'Hoàn tác (Ctrl+Z)'},
   {g:'xem', ic:'xem', lb:'Xem', keep:1, items:[['fit', 'Vừa khung'], ['v3d', 'Xem 3D / về mặt bằng']]},
   {g:'menu', ic:'menu', lb:'Bảng', keep:1, mob:1, items:[['sheetL', 'Dự án và cột tầng'], ['sheetR', 'Thuộc tính, diện tích, chỉ tiêu'], ['xuat', 'Xuất sang Revit']]}];
@@ -513,12 +533,12 @@ const closePops = () => document.querySelectorAll('.pop.open').forEach(p => p.cl
 function syncTools() {
   TB.forEach(g => { if (!g.g) return; const b = document.querySelector(`[data-g="${g.g}"]`); b.classList.toggle('on', !!(g.on && g.on())); });
   document.querySelectorAll('#tools [data-a]').forEach(b => { const a = b.dataset.a;
-    b.classList.toggle('on', a === 'multi' ? multi : a === 'chon' ? tool === 'chon' && !multi : a === 'v3d' ? view3d : /^(cua_|line$|note$|thang$)/.test(a) ? tool === a :
+    b.classList.toggle('on', a === 'multi' ? multi : a === 'chon' ? tool === 'chon' && !multi : a === 'v3d' ? view3d : /^(cua_|line$|note$|thang$|copy$)/.test(a) ? tool === a :
       a.startsWith('room:') ? tool === 'phong' && ($('pal').dataset.loai || 'ngu') === a.slice(5) : a.startsWith('f:') ? tool === 'noithat' && fkey === a.slice(2) : false); });
 }
 function setTool(t) { tool = t; closePops(); syncTools();
   $('hint').textContent = {chon:multi ? 'Chọn nhiều: chạm/bấm từng món để thêm hoặc bớt · kéo một món đã chọn để di chuyển cả nhóm' : 'Bấm chọn phòng rồi kéo để dời · giữ chuột trái kéo (trên nền hoặc phòng chưa chọn) để quét chọn: trái→phải nằm trọn, phải→trái cắt qua · Ctrl/Shift + click thêm/bớt · trượt khung: chuột phải/giữa, Space + kéo, hoặc 1 ngón kéo chỗ trống trên điện thoại · lăn chuột hoặc chụm 2 ngón để zoom',
-    phong:'Kéo một hình chữ nhật trên lưới để vẽ ' + TYPES[$('pal').dataset.loai || 'ngu'][0].toLowerCase(), cua_di:'Bấm lên một bức tường để đặt cửa đi · R để đổi hướng mở', thang:'Kéo từ chân thang theo hướng đi lên · số bậc tự tính theo chiều cao tầng (lẻ, cổ bậc 16–18 cm)',cua_so:'Bấm lên một bức tường để đặt cửa sổ', line:'Kéo từ điểm đầu tới điểm cuối để vẽ đường · tự bắt ngang / dọc', note:'Bấm vào chỗ cần ghi chú rồi gõ chữ · Enter để xong · bấm lại chữ đã chọn để sửa',
+    phong:'Kéo một hình chữ nhật trên lưới để vẽ ' + TYPES[$('pal').dataset.loai || 'ngu'][0].toLowerCase(), cua_di:'Bấm lên một bức tường để đặt cửa đi · R để đổi hướng mở', copy:'Sao chép: bấm điểm gốc, rồi bấm điểm đặt bản sao · Esc để thôi', thang:'Kéo từ chân thang theo hướng đi lên · số bậc tự tính theo chiều cao tầng (lẻ, cổ bậc 16–18 cm)',cua_so:'Bấm lên một bức tường để đặt cửa sổ', line:'Kéo từ điểm đầu tới điểm cuối để vẽ đường · tự bắt ngang / dọc', note:'Bấm vào chỗ cần ghi chú rồi gõ chữ · Enter để xong · bấm lại chữ đã chọn để sửa',
     noithat:'Bấm lên mặt bằng để đặt "' + FURN[fkey][0] + '" · R để xoay · Esc để thôi'}[tool]; draw(); }
 function sheet(id) { const s = $(id), o = !s.classList.contains('open'); document.querySelectorAll('aside.open').forEach(x => x.classList.remove('open')); s.classList.toggle('open', o); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).classList.remove('open'));
@@ -531,7 +551,7 @@ $('tools').addEventListener('click', e => {
   else if (a.startsWith('room:')) { $('pal').dataset.loai = a.slice(5); $('pal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.l === a.slice(5))); setTool('phong'); }
   else if (a.startsWith('f:')) { fkey = a.slice(2); $('furn').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.fk === fkey)); setTool('noithat'); }
   else if (/^(cua_di|cua_so|line|note|thang)$/.test(a)) setTool(a);
-  else { closePops(); ({rot, del, undo:doUndo, redo:doRedo, fit:() => { fit(); draw(); }, v3d:() => $('b3d').click(), sheetL:() => sheet('sheetL'), sheetR:() => sheet('sheetR'), xuat:() => $('bxuat').click()})[a](); syncTools(); }
+  else { closePops(); ({copy:startCopy, rot, del, undo:doUndo, redo:doRedo, fit:() => { fit(); draw(); }, v3d:() => $('b3d').click(), sheetL:() => sheet('sheetL'), sheetR:() => sheet('sheetR'), xuat:() => $('bxuat').click()})[a](); syncTools(); }
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.grp')) closePops(); });
 const groups = {}; Object.keys(FURN).forEach(k => (groups[FURN[k][5]] = groups[FURN[k][5]] || []).push(k));
