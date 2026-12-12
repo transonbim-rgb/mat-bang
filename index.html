@@ -258,7 +258,11 @@ const stairKind = s => s.kieu || ({2:'I', 3:'L', 4:'U'}[s.pts.length] || '');
 function stairGeo(s, cao) { const pts = s.pts, w = s.w || 1, n = stepN(cao), N = pts.length, segs = [];
   for (let i = 1; i < N; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], s0 = i > 1 ? w / 2 : 0, e0 = i < N - 1 ? w / 2 : 0, fl = L - s0 - e0;
     segs.push({a, b, L, u, s0, e0, fl:fl > 0.2 ? fl : 0, t:0, m:0, bd:0}); }
-  segs.forEach(g => { if (g.fl) { g.t = Math.max(1, Math.round(g.fl / TREAD)); g.m = g.t; g.bd = g.fl / g.t; } });
+  // Tổng mặt bậc luôn = số cổ bậc − 1 (chẵn); chia cho các vế theo chiều dài, mặt bậc = chiều dài vế / số bậc
+  const F = segs.filter(g => g.fl > 0), T = Math.max(F.length, n - 1), tot = F.reduce((a, g) => a + g.fl, 0) || 1;
+  const raw = F.map(g => T * g.fl / tot), base = raw.map(v => Math.max(1, Math.floor(v))); let rest = T - base.reduce((a, v) => a + v, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (rest > 0) { base[i]++; rest--; } });
+  F.forEach((g, i) => { g.t = base[i]; g.m = g.t; g.bd = g.fl / g.t; });
   return {segs, n, w, h:cao / n, T:segs.reduce((a, g) => a + g.t, 0)}; }
 // Nắn thang: mặt bậc cố định 25 cm, tổng mặt bậc = số cổ bậc − 1 (chẵn, cổ bậc cuối lên sàn tầng trên).
 // Giữ điểm đầu và hướng từng đoạn; vế giữa lấy số bậc theo chiều dài đã pick, vế cuối nhận phần bậc còn lại.
@@ -291,7 +295,8 @@ function stairXf(s, op) { const p = s.pts;
   if (op === 'rot') { const xs = p.map(q => q[0]), ys = p.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; s.pts = p.map(([x, y]) => [r4(cx - (y - cy)), r4(cy + (x - cx))]); }
   if (op === 've') { const a = p[0], L = Math.hypot(p[1][0] - a[0], p[1][1] - a[1]) || 1, u = [(p[1][0] - a[0]) / L, (p[1][1] - a[1]) / L];
     s.pts = p.map(([x, y]) => { const dx = x - a[0], dy = y - a[1], k = dx * u[0] + dy * u[1]; return [r4(a[0] + 2 * k * u[0] - dx), r4(a[1] + 2 * k * u[1] - dy)]; }); }
-  if (op === 'dao') s.pts = p.slice().reverse(); }
+  if (op === 'dao') s.pts = p.slice().reverse();
+  if (op === 'fit') stairFit(s, F().cao); }
 // Thang mặc định trong phòng thang: rộng ≥ 2 m thì thang 2 vế chữ U, hẹp hơn thì 1 vế thẳng
 function autoStair(r) { const v = r.h >= r.w, W = v ? r.w : r.h, Lr = v ? r.h : r.w; let pts, w;
   if (W >= 2) { w = r2(Math.min(1.2, W / 2 - 0.1)); pts = [[W / 4, Lr - 0.3], [W / 4, W / 4], [3 * W / 4, W / 4], [3 * W / 4, Lr - 0.3]]; }
@@ -460,7 +465,7 @@ svg.addEventListener('pointerdown', e => {
     drag = {k:'rv', r, i, orig}; draw(); return; }
   if ((el.dataset.sv || el.dataset.sm) && e.button === 0) { const [id, j] = (el.dataset.sv || el.dataset.sm).split(','), s = fl.stairs.find(q => q.id === id); let i = +j; commit(); const o = s.pts.map(q => q.slice());
     if (el.dataset.sm) { const [a, b] = s.pts[i - 1], [c, d] = s.pts[i]; s.pts.splice(i, 0, [r2((a + c) / 2), r2((b + d) / 2)]); delete s.kieu; }
-    drag = {k:'sv', s, i, o}; draw(); return; }
+    drag = {k:'sv', s, i, o, b0:s.pts.map(q => q.slice())}; draw(); return; }
   const hid = el.dataset.r || el.dataset.f || el.dataset.o || el.dataset.l || el.dataset.n || el.dataset.st;
   if (tool === 'chon' && hid && e.button === 0) {
     const has = ms.has(hid) || sel === hid;
@@ -539,8 +544,10 @@ svg.addEventListener('pointermove', e => {
     drag.items.forEach(({it, o}) => { if (o.pts) { it.pts = o.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); syncRoom(it); } else if ('x1' in o) { it.x1 = r2(o.x1 + dx); it.y1 = r2(o.y1 + dy); it.x2 = r2(o.x2 + dx); it.y2 = r2(o.y2 + dy); } else { it.x = r2(o.x + dx); it.y = r2(o.y + dy); } }); }
   if (drag.k === 'line' || drag.k === 'stair') drag.b = snapEnd(drag.a, p);
   // Kéo điểm thang: các điểm phía sau dời theo cùng khoảng để giữ hướng các vế sau, rồi nắn lại theo mặt bậc 25 cm
-  if (drag.k === 'sv') { const s = drag.s, i = drag.i, B = drag.base || (drag.base = s.pts.map(q => q.slice())), nb = B[i ? i - 1 : 1], b = snapEnd({x:nb[0], y:nb[1]}, p, new Set([s.id])), dx = b.x - B[i][0], dy = b.y - B[i][1];
-    s.pts = B.map((q, j) => j < i ? q.slice() : [q[0] + dx, q[1] + dy]); stairFit(s, F().cao); }
+  // Kéo điểm thang: vế chạm điểm kéo lấy số bậc theo chiều dài mới (mặt 25 cm), vế ở đầu kia tự bù trừ để tổng bậc không đổi (chẵn).
+  // Kéo điểm cuối: neo điểm cuối, vế đầu bù; kéo điểm đầu / chiếu nghỉ: neo điểm đầu, vế cuối bù.
+  if (drag.k === 'sv') { const s = drag.s, i = drag.i, B = drag.b0.map(q => q.slice()), N = B.length, nb = B[i ? i - 1 : 1], b = snapEnd({x:nb[0], y:nb[1]}, p, new Set([s.id])); B[i] = [b.x, b.y];
+    if (i === N - 1) { s.pts = B.reverse(); stairFit(s, F().cao); s.pts.reverse(); } else { s.pts = B; stairFit(s, F().cao); } }
   if (drag.k === 'lend') { const l = drag.l, o = drag.o, a = drag.i ? {x:o.x1, y:o.y1} : {x:o.x2, y:o.y2}, b = snapEnd(a, p, new Set([l.id]));
     if (drag.i) { l.x2 = b.x; l.y2 = b.y; } else { l.x1 = b.x; l.y1 = b.y; } }
   if (drag.k === 'fmove') { const f = drag.f; f.x = r2(Math.round((drag.o.x + p.x - drag.p.x) * 20) / 20); f.y = r2(Math.round((drag.o.y + p.y - drag.p.y) * 20) / 20); }
@@ -610,7 +617,7 @@ function rot() { const s = selIds(), fs = F().furn.filter(q => s.has(q.id)), os 
 svg.addEventListener('dblclick', e => { const rv = e.target.dataset.rv, r = rv !== undefined && F().rooms.find(q => q.id === sel);
   if (r && r.pts && r.pts.length > 3) { commit(); r.pts.splice(+rv, 1); syncRoom(r); draw(); save(); return; }
   const v = e.target.dataset.sv; if (!v) return; const [id, i] = v.split(','), s = F().stairs.find(q => q.id === id);
-  if (s && s.pts.length > 2) { commit(); s.pts.splice(+i, 1); delete s.kieu; stairFit(s, F().cao); draw(); save(); } });
+  if (s && s.pts.length > 2) { commit(); s.pts.splice(+i, 1); delete s.kieu; draw(); save(); } });
 function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(P)); P = JSON.parse(undo.pop()); sel = null; ms.clear(); load(); }
 // Mở bản đã lưu trước khi có nội thất: thêm nội thất mẫu nếu chưa có món nào
 if (P.floors.every(f => !f.furn.length)) { const m = mau(); P.floors.forEach((f, i) => { if (m.floors[i]) f.furn = m.floors[i].furn; }); }
@@ -702,12 +709,13 @@ function panels() {
   const r = fl.rooms.find(q => q.id === sel), o = fl.ops.find(q => q.id === sel), fu = fl.furn.find(q => q.id === sel);
   const stp = fl.stairs.find(q => q.id === sel);
   if (!ms.size && stp) { const G = stairGeo(stp, fl.cao), h = G.h, kk = stairKind(stp), fls = G.segs.filter(g => g.fl);
-    const rows = fls.map((g, i) => `<tr><td>Vế ${i + 1}</td><td>${g.t} bậc × ${(g.bd * 100).toFixed(0)} cm = ${(g.fl).toFixed(2)} m</td></tr>`).join('');
-    $('prop').innerHTML = `<p><b>${kk ? STAIR_K[kk][0] : 'Thang'}</b> · ${stp.pts.length - 2 > 0 ? stp.pts.length - 2 + ' chiếu nghỉ' : 'không chiếu nghỉ'}</p><table><tr><td>Cao tầng</td><td>${fl.cao.toFixed(2)} m</td></tr><tr><td>Cổ bậc</td><td>${G.n} (lẻ) × ${(h * 100).toFixed(1)} cm</td></tr><tr><td>Mặt bậc vẽ</td><td><b>${G.T} bậc</b> (chẵn) × 25 cm</td></tr>${rows}<tr><td>2h + b</td><td>${((2 * h + TREAD) * 100).toFixed(0)} cm</td></tr></table>
+    const rows = fls.map((g, i) => { const k = 2 * h + g.bd, ok = k >= 0.59 && k <= 0.64; return `<tr><td>Vế ${i + 1}</td><td>${g.t} bậc × <span style="color:${Math.abs(g.bd - TREAD) < 0.005 ? 'inherit' : '#b5452d'}">${(g.bd * 100).toFixed(1)} cm</span> = ${(g.fl).toFixed(2)} m</td></tr>`; }).join('');
+    $('prop').innerHTML = `<p><b>${kk ? STAIR_K[kk][0] : 'Thang'}</b> · ${stp.pts.length - 2 > 0 ? stp.pts.length - 2 + ' chiếu nghỉ' : 'không chiếu nghỉ'}</p><table><tr><td>Cao tầng</td><td>${fl.cao.toFixed(2)} m</td></tr><tr><td>Cổ bậc</td><td>${G.n} (lẻ) × ${(h * 100).toFixed(1)} cm</td></tr><tr><td>Mặt bậc vẽ</td><td><b>${G.T} bậc</b> (chẵn)</td></tr>${rows}</table>
+    <button data-act="st_fit" style="margin-top:6px;width:100%">Nắn về mặt bậc 25 cm</button>
     <p class="note">Cổ bậc cuối cùng lên thẳng sàn tầng trên nên mặt bằng chỉ vẽ ${G.T} mặt bậc.</p>
     <label>Bề rộng 1 vế thang (m)</label><input data-k="w" type="number" step="0.05" value="${stp.w || 1}">
     <div class="g2" style="margin-top:8px"><button data-act="st_rot">Xoay 90° (R)</button><button data-act="st_ve">Chuyển vế</button></div><button data-act="st_dao" style="margin-top:6px;width:100%">Đảo chiều lên</button>
-    <p class="note">Kéo chấm tròn: điểm đầu dời cả thang, điểm chiếu nghỉ chia lại bậc giữa các vế, điểm cuối đổi hướng vế cuối.</p>`; }
+    <p class="note">Kéo chấm tròn ở đầu / cuối / chiếu nghỉ: vế đang kéo thêm hoặc bớt bậc, vế còn lại tự bù trừ để tổng luôn ${G.T} bậc × 25 cm.</p>`; }
   else if (ms.size) $('prop').innerHTML =`<p><b>Đang chọn ${selIds().size} đối tượng</b></p><p class="note">Ctrl + click: thêm · Shift + click: bỏ bớt · kéo một món để di chuyển cả nhóm · E xóa · R xoay nội thất · bấm nền để bỏ chọn.</p>`;
   else if (fl.lines.some(q => q.id === sel)) { const l = fl.lines.find(q => q.id === sel); $('prop').innerHTML = `<p><b>Đường</b> · dài ${Math.hypot(l.x2 - l.x1, l.y2 - l.y1).toFixed(2)} m</p>
     <div class="g2"><div><label>X đầu</label><input data-k="x1" type="number" step="0.05" value="${l.x1}"></div><div><label>Y đầu</label><input data-k="y1" type="number" step="0.05" value="${l.y1}"></div>
@@ -729,8 +737,7 @@ $('prop').addEventListener('click', e => { const a = e.target.dataset.act, rr = 
   const sx = a && a.startsWith('st_') && F().stairs.find(q => q.id === sel); if (sx) { commit(); stairXf(sx, a.slice(3)); draw(); save(); return; }
   const o = a && F().ops.find(q => q.id === sel); if (!o) return; commit(); o.huong = (o.huong || 0) ^ (a === 'lat' ? 1 : 2); draw(); save(); });
 $('prop').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; const fl = F(), it = fl.rooms.find(q => q.id === sel) || fl.ops.find(q => q.id === sel) || fl.furn.find(q => q.id === sel) || fl.lines.find(q => q.id === sel) || fl.notes.find(q => q.id === sel) || fl.stairs.find(q => q.id === sel); if (!it) return;
-  commit(); const v = e.target.value; it[k] = e.target.type === 'number' || k === 'rot' || k === 's' ? r2(parseFloat(v) || 0) : v; if (it.pts && it.ten === undefined) stairFit(it, fl.cao);
-  if (k === 'loai' && it.w && TYPES[v] && Object.values(TYPES).some(t => t[0] === it.ten)) it.ten = TYPES[v][0]; draw(); save(); });
+  commit(); const v = e.target.value; it[k] = e.target.type === 'number' || k === 'rot' || k === 's' ? r2(parseFloat(v) || 0) : v;   if (k === 'loai' && it.w && TYPES[v] && Object.values(TYPES).some(t => t[0] === it.ten)) it.ten = TYPES[v][0]; draw(); save(); });
 $('stack').addEventListener('click', e => { const d = e.target.closest('.fl'); if (!d) return; P.cur = +d.dataset.i; sel = null; ms.clear(); draw(); if (view3d) draw3(); save(); });
 ['fso', 'fcao', 'ften'].forEach(id => $(id).addEventListener('change', () => { commit(); const f = F();
   f.so = Math.max(1, parseInt($('fso').value) || 1); f.cao = Math.max(2.4, parseFloat($('fcao').value) || 3.3); f.ten = $('ften').value || f.ten; f.stairs.forEach(s => stairFit(s, f.cao)); draw(); if (view3d) build3(); save(); }));
@@ -742,7 +749,7 @@ $('pal').addEventListener('click', e => { const b = e.target.closest('button'); 
   $('pal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); setTool('phong'); });
 const meta = [['ten', 'ten'], ['rong', 'rong'], ['sau', 'sau'], ['tn', 'tn'], ['tt', 'tt'], ['ts', 'ts']];
 meta.forEach(([id, k]) => $(id).addEventListener('change', () => { commit(); P[k] = $(id).type === 'number' ? parseFloat($(id).value) || P[k] : $(id).value; draw(); save(); }));
-function load() { meta.forEach(([id, k]) => $(id).value = P[k]); P.floors.forEach(f => f.stairs.forEach(s => stairFit(s, f.cao))); P.cur = Math.min(P.cur || 0, P.floors.length - 1); draw(); if (view3d) build3(); save(); }
+function load() { meta.forEach(([id, k]) => $(id).value = P[k]); P.cur = Math.min(P.cur || 0, P.floors.length - 1); draw(); if (view3d) build3(); save(); }
 
 // ---------- Xuất revit_model.json ----------
 function exportModel() {
