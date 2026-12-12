@@ -331,6 +331,8 @@ svg.addEventListener('pointerdown', e => {
   if (tp.size === 2) { cancelDrag(); const [a, b] = [...tp.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, vb:vb.slice(), m0:pt({clientX:m[0], clientY:m[1]})}; draw(); return; }
   if (tp.size > 2 || pinch) return;
+  // Trượt khung nhìn: chuột phải / giữa, hoặc giữ phím Space + kéo chuột trái
+  if (spaceDown || e.button === 1 || e.button === 2) { drag = {k:'pan', sx:e.clientX, sy:e.clientY, vb:vb.slice()}; return; }
   // Trên cảm ứng: chờ nhấc ngón mới đặt nội thất / cửa, để chụm 2 ngón không đặt nhầm
   if ((e.pointerType === 'touch' && /noithat|cua_di|cua_so/.test(tool)) || (tool === 'note' && e.button === 0)) { e.preventDefault(); drag = {k:'tap', p}; return; }
   if ((tool === 'noithat' || tool === 'note') && e.button === 0) { place(p); return; }
@@ -353,11 +355,15 @@ svg.addEventListener('pointerdown', e => {
     commit(); drag = {k:'gmove', p, items:[{it, o:JSON.parse(JSON.stringify(it))}], moved:false, edit:was && el.dataset.n ? hid : null}; draw(); return; }
   if (el.dataset.f && e.button === 0 && tool === 'chon') { sel = el.dataset.f; const f = fl.furn.find(q => q.id === sel); commit(); drag = {k:'fmove', f, p, o:{x:f.x, y:f.y}}; draw(); return; }
   if (e.button === 0 && tool === 'chon' && !hid && !el.dataset.h) { if (!e.ctrlKey && !e.shiftKey && !multi) { sel = null; ms.clear(); }
+    // Điện thoại: 1 ngón kéo chỗ trống = trượt khung nhìn. Máy tính: chuột trái kéo chỗ trống = quét chọn
+    if (e.pointerType === 'touch') { drag = {k:'pan', sx:e.clientX, sy:e.clientY, vb:vb.slice()}; draw(); return; }
     drag = {k:'box', p, q:p, add:e.ctrlKey, rem:e.shiftKey}; draw(); return; }
   if (e.button === 1 || e.button === 2) { drag = {k:'pan', sx:e.clientX, sy:e.clientY, vb:vb.slice()}; if (!el.dataset.r) { sel = null; ms.clear(); draw(); } return; }
   if (tool === 'chon') {
     if (el.dataset.h) { const r = fl.rooms.find(q => q.id === sel); commit(); drag = {k:'size', r, h:el.dataset.h.split(',').map(Number), o:{...r}}; return; }
     if (el.dataset.o) { sel = el.dataset.o; draw(); return; }
+    // Phòng đang chọn: kéo để dời. Phòng chưa chọn: chạm = chọn, kéo = quét chọn
+    if (el.dataset.r && sel !== el.dataset.r) { drag = {k:'rbox', rid:el.dataset.r, p, sx:e.clientX, sy:e.clientY}; return; }
     if (el.dataset.r) { sel = el.dataset.r; const r = fl.rooms.find(q => q.id === sel); commit(); drag = {k:'move', r, p, o:{x:r.x, y:r.y}}; draw(); return; }
   }
   if (tool === 'phong') { drag = {k:'new', p:{x:snap(p.x), y:snap(p.y)}, rect:{x:snap(p.x), y:snap(p.y), w:0, h:0}}; return; }
@@ -401,6 +407,7 @@ svg.addEventListener('pointermove', e => {
     vb = [pinch.m0.x - (m[0] - rc.left - (rc.width - w / s) / 2) * s, pinch.m0.y - (m[1] - rc.top - (rc.height - h / s) / 2) * s, w, h]; draw(); return; }
   if (!drag) return; const p = pt(e);
   if (drag.k === 'tap') return;
+  if (drag.k === 'rbox') { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return; sel = null; ms.clear(); drag = {k:'box', p:drag.p, q:p}; }
   if (drag.k === 'pan') { const k = vb[2] / $('cv').clientWidth; vb[0] = drag.vb[0] - (e.clientX - drag.sx) * k; vb[1] = drag.vb[1] - (e.clientY - drag.sy) * k; draw(); return; }
   if (drag.k === 'box') drag.q = p;
   if (drag.k === 'gmove') { const dx = snap(p.x - drag.p.x), dy = snap(p.y - drag.p.y); if (dx || dy) drag.moved = true;
@@ -436,6 +443,7 @@ svg.addEventListener('pointercancel', e => { endTouch(e); cancelDrag(); draw(); 
 svg.addEventListener('pointerup', e => {
   if (endTouch(e)) return;
   if (drag && drag.k === 'tap') { place(drag.p); drag = null; return; }
+  if (drag && drag.k === 'rbox') { sel = drag.rid; ms.clear(); drag = null; draw(); return; }
   if (drag && drag.k === 'line') { const {a, b} = drag; drag = null; if (Math.hypot(b.x - a.x, b.y - a.y) >= 0.1) { commit(); const l = {id:uid(), x1:a.x, y1:a.y, x2:b.x, y2:b.y}; F().lines.push(l); sel = l.id; ms.clear(); } draw(); save(); return; }
   if (drag && drag.k === 'stair') { const {a, b} = drag; drag = null; if (Math.hypot(b.x - a.x, b.y - a.y) >= 0.5) { commit(); const s = {id:uid(), w:1, pts:[[a.x, a.y], [b.x, b.y]]}; F().stairs.push(s); sel = s.id; ms.clear(); setTool('chon'); } draw(); save(); return; }
   if (drag && drag.k === 'sv') { const s = drag.s; s.pts = s.pts.filter((q, i) => !i || Math.hypot(q[0] - s.pts[i - 1][0], q[1] - s.pts[i - 1][1]) > 0.05); if (s.pts.length < 2) s.pts = drag.o; }
@@ -458,7 +466,10 @@ function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(P)); P = 
 // Mở bản đã lưu trước khi có nội thất: thêm nội thất mẫu nếu chưa có món nào
 if (P.floors.every(f => !f.furn.length)) { const m = mau(); P.floors.forEach((f, i) => { if (m.floors[i]) f.furn = m.floors[i].furn; }); }
 function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(P)); P = JSON.parse(redo.pop()); sel = null; ms.clear(); load(); }
+let spaceDown = false;
+document.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; svg.style.cursor = ''; } });
 document.addEventListener('keydown', e => { if (/INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); spaceDown = true; svg.style.cursor = 'grab'; return; }
   if (e.ctrlKey || e.altKey || e.metaKey) { if (e.ctrlKey && e.key === 'z') doUndo(); if (e.ctrlKey && e.key === 'y') doRedo(); return; }
   const hk = {q:'phong', d:'cua_di', s:'cua_so', l:'line', n:'note', t:'thang'}[e.key.toLowerCase()]; if (hk) setTool(hk);
   if (e.key.toLowerCase() === 'e') del();
@@ -506,7 +517,7 @@ function syncTools() {
       a.startsWith('room:') ? tool === 'phong' && ($('pal').dataset.loai || 'ngu') === a.slice(5) : a.startsWith('f:') ? tool === 'noithat' && fkey === a.slice(2) : false); });
 }
 function setTool(t) { tool = t; closePops(); syncTools();
-  $('hint').textContent = {chon:multi ? 'Chọn nhiều: chạm/bấm từng món để thêm hoặc bớt · kéo một món đã chọn để di chuyển cả nhóm' : 'Kéo phòng để di chuyển · giữ chuột trái quét nền để chọn (trái→phải: nằm trọn; phải→trái: cắt qua) · Ctrl/Shift + click thêm/bớt · chuột phải hoặc giữa kéo để di chuyển khung · lăn chuột hoặc chụm 2 ngón để zoom',
+  $('hint').textContent = {chon:multi ? 'Chọn nhiều: chạm/bấm từng món để thêm hoặc bớt · kéo một món đã chọn để di chuyển cả nhóm' : 'Bấm chọn phòng rồi kéo để dời · giữ chuột trái kéo (trên nền hoặc phòng chưa chọn) để quét chọn: trái→phải nằm trọn, phải→trái cắt qua · Ctrl/Shift + click thêm/bớt · trượt khung: chuột phải/giữa, Space + kéo, hoặc 1 ngón kéo chỗ trống trên điện thoại · lăn chuột hoặc chụm 2 ngón để zoom',
     phong:'Kéo một hình chữ nhật trên lưới để vẽ ' + TYPES[$('pal').dataset.loai || 'ngu'][0].toLowerCase(), cua_di:'Bấm lên một bức tường để đặt cửa đi · R để đổi hướng mở', thang:'Kéo từ chân thang theo hướng đi lên · số bậc tự tính theo chiều cao tầng (lẻ, cổ bậc 16–18 cm)',cua_so:'Bấm lên một bức tường để đặt cửa sổ', line:'Kéo từ điểm đầu tới điểm cuối để vẽ đường · tự bắt ngang / dọc', note:'Bấm vào chỗ cần ghi chú rồi gõ chữ · Enter để xong · bấm lại chữ đã chọn để sửa',
     noithat:'Bấm lên mặt bằng để đặt "' + FURN[fkey][0] + '" · R để xoay · Esc để thôi'}[tool]; draw(); }
 function sheet(id) { const s = $(id), o = !s.classList.contains('open'); document.querySelectorAll('aside.open').forEach(x => x.classList.remove('open')); s.classList.toggle('open', o); }
