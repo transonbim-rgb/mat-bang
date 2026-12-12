@@ -252,22 +252,65 @@ function pAt(pts, d) { for (let i = 1; i < pts.length; i++) { const [x0, y0] = p
 function offs(pts, o) { const ns = []; for (let i = 1; i < pts.length; i++) { const dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1], l = Math.hypot(dx, dy) || 1; ns.push([-dy / l, dx / l]); }
   return pts.map((p, i) => { const a = ns[Math.max(0, i - 1)], b = ns[Math.min(ns.length - 1, i)]; let m = [a[0] + b[0], a[1] + b[1]]; const l = Math.hypot(m[0], m[1]) || 1; m = [m[0] / l, m[1] / l];
     const k = Math.min(3, 1 / Math.max(0.2, m[0] * b[0] + m[1] * b[1])); return [r2(p[0] + m[0] * o * k), r2(p[1] + m[1] * o * k)]; }); }
+// Hình học thang: đường hướng = tim vế; mỗi điểm gấp là 1 chiếu nghỉ vuông w×w; số bậc chia cho các vế theo chiều dài
+const STAIR_K = {I:['Thang chữ I', 2, 'điểm đầu, điểm cuối'], L:['Thang chữ L', 3, 'điểm đầu, điểm chiếu nghỉ, điểm cuối'], U:['Thang chữ U', 4, 'điểm đầu, chiếu nghỉ 1, chiếu nghỉ 2, điểm cuối']};
+const stairKind = s => s.kieu || ({2:'I', 3:'L', 4:'U'}[s.pts.length] || '');
+function stairGeo(s, cao) { const pts = s.pts, w = s.w || 1, n = stepN(cao), N = pts.length, segs = [];
+  for (let i = 1; i < N; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], s0 = i > 1 ? w / 2 : 0, e0 = i < N - 1 ? w / 2 : 0, fl = L - s0 - e0;
+    segs.push({a, b, L, u, s0, e0, fl:fl > 0.2 ? fl : 0, t:0, m:0, bd:0}); }
+  const F = segs.filter(g => g.fl > 0), T = Math.max(F.length, n - F.length), tot = F.reduce((a, g) => a + g.fl, 0) || 1;
+  const raw = F.map(g => T * g.fl / tot), base = raw.map(v => Math.max(1, Math.floor(v))); let rest = T - base.reduce((a, v) => a + v, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (rest > 0) { base[i]++; rest--; } });
+  F.forEach((g, i) => { g.t = base[i]; g.m = base[i] + 1; g.bd = g.fl / base[i]; });
+  return {segs, n, w, h:cao / n}; }
+function cnSquare(v, u, w) { const n = [-u[1], u[0]], h = w / 2; return [[-h, -h], [h, -h], [h, h], [-h, h]].map(([p, q]) => [v[0] + u[0] * p + n[0] * q, v[1] + u[1] * p + n[1] * q]); }
+function bandPoly(a, u, t1, t2, w) { const n = [-u[1], u[0]], h = w / 2, P2 = (t, q) => [a[0] + u[0] * t + n[0] * q, a[1] + u[1] * t + n[1] * q]; return [P2(t1, -h), P2(t2, -h), P2(t2, h), P2(t1, h)]; }
 function stairSvg(s, cao, px, on) {
-  const n = stepN(cao), L = plen(s.pts), w = s.w || 1, col = on ? 'var(--acc)' : '#5b666b'; if (L < 0.05) return '';
-  const A = offs(s.pts, w / 2), B = offs(s.pts, -w / 2), pl = s.pts.map(p => p.join(',')).join(' ');
-  let o = `<polygon points="${[...A, ...B.reverse()].map(p => p.join(',')).join(' ')}" fill="#fbfaf6" stroke="${col}" stroke-width="${1.4 * px}" stroke-linejoin="miter" pointer-events="none"/>`;
-  for (let i = 1; i < n; i++) { const [x, y, ux, uy] = pAt(s.pts, L * i / n); o += `<line x1="${x - uy * w / 2}" y1="${y + ux * w / 2}" x2="${x + uy * w / 2}" y2="${y - ux * w / 2}" stroke="${col}" stroke-width="${px}" pointer-events="none"/>`; }
-  const e = s.pts[s.pts.length - 1], [, , ux, uy] = pAt(s.pts, L), [sx, sy] = s.pts[0], [, , vx, vy] = pAt(s.pts, 0), fs = Math.min(0.26, w * 0.28);
-  o += `<polyline points="${pl}" fill="none" stroke="${col}" stroke-width="${1.2 * px}" pointer-events="none"/><circle cx="${sx}" cy="${sy}" r="${0.07}" fill="${col}" pointer-events="none"/>`;
+  if (s.pts.length < 2 || plen(s.pts) < 0.05) return ''; const G = stairGeo(s, cao), w = G.w, col = on ? 'var(--acc)' : '#5b666b', pg = p => p.map(q => q.join(',')).join(' ');
+  const st = `stroke="${col}" stroke-width="${1.4 * px}" pointer-events="none"`; let o = '';
+  G.segs.forEach((g, i) => { if (!g.fl) { o += `<polygon points="${pg(bandPoly(g.a, g.u, 0, g.L, w))}" fill="#efe9dc" ${st}/>`; return; }
+    o += `<polygon points="${pg(bandPoly(g.a, g.u, g.s0, g.s0 + g.fl, w))}" fill="#fbfaf6" ${st}/>`;
+    for (let k = 1; k < g.t; k++) { const [p1, , , p4] = bandPoly(g.a, g.u, g.s0 + k * g.bd, 0, w); o += `<line x1="${p1[0]}" y1="${p1[1]}" x2="${p4[0]}" y2="${p4[1]}" stroke="${col}" stroke-width="${px}" pointer-events="none"/>`; } });
+  for (let i = 1; i < s.pts.length - 1; i++) { const q = cnSquare(s.pts[i], G.segs[i - 1].u, w); o += `<polygon points="${pg(q)}" fill="#efe9dc" ${st}/><text x="${s.pts[i][0]}" y="${s.pts[i][1] + 0.08}" font-size="${Math.min(0.22, w * 0.22)}" text-anchor="middle" fill="${col}" pointer-events="none">CN</text>`; }
+  const e = s.pts[s.pts.length - 1], [, , ux, uy] = pAt(s.pts, plen(s.pts)), [sx, sy] = s.pts[0], fs = Math.min(0.26, w * 0.28), f0 = G.segs.find(g => g.fl) || G.segs[0];
+  o += `<polyline points="${pg(s.pts)}" fill="none" stroke="${col}" stroke-width="${1.2 * px}" pointer-events="none"/><circle cx="${sx}" cy="${sy}" r="${0.07}" fill="${col}" pointer-events="none"/>`;
   o += `<polygon points="${e[0]},${e[1]} ${e[0] - ux * 0.28 - uy * 0.12},${e[1] - uy * 0.28 + ux * 0.12} ${e[0] - ux * 0.28 + uy * 0.12},${e[1] - uy * 0.28 - ux * 0.12}" fill="${col}" pointer-events="none"/>`;
-  const [mx, my] = pAt(s.pts, L / 2);
-  o += `<text x="${mx}" y="${my + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="${col}" stroke="#fbfaf6" stroke-width="${fs * 0.2}" paint-order="stroke" pointer-events="none">LÊN ${n} bậc</text>`;
+  const mt = f0.s0 + f0.fl / 2, mx = f0.a[0] + f0.u[0] * mt, my = f0.a[1] + f0.u[1] * mt;
+  o += `<text x="${mx}" y="${my + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="${col}" stroke="#fbfaf6" stroke-width="${fs * 0.2}" paint-order="stroke" pointer-events="none">LÊN ${G.n} bậc</text>`;
   return o; }
+// Xoay 90° quanh tâm, chuyển vế (lật qua tim vế đầu), đảo chiều lên
+function stairXf(s, op) { const p = s.pts;
+  if (op === 'rot') { const xs = p.map(q => q[0]), ys = p.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; s.pts = p.map(([x, y]) => [r4(cx - (y - cy)), r4(cy + (x - cx))]); }
+  if (op === 've') { const a = p[0], L = Math.hypot(p[1][0] - a[0], p[1][1] - a[1]) || 1, u = [(p[1][0] - a[0]) / L, (p[1][1] - a[1]) / L];
+    s.pts = p.map(([x, y]) => { const dx = x - a[0], dy = y - a[1], k = dx * u[0] + dy * u[1]; return [r4(a[0] + 2 * k * u[0] - dx), r4(a[1] + 2 * k * u[1] - dy)]; }); }
+  if (op === 'dao') s.pts = p.slice().reverse(); }
 // Thang mặc định trong phòng thang: rộng ≥ 2 m thì thang 2 vế chữ U, hẹp hơn thì 1 vế thẳng
 function autoStair(r) { const v = r.h >= r.w, W = v ? r.w : r.h, Lr = v ? r.h : r.w; let pts, w;
   if (W >= 2) { w = r2(Math.min(1.2, W / 2 - 0.1)); pts = [[W / 4, Lr - 0.3], [W / 4, W / 4], [3 * W / 4, W / 4], [3 * W / 4, Lr - 0.3]]; }
   else { w = r2(Math.min(1.2, W - 0.2)); pts = [[W / 2, Lr - 0.3], [W / 2, 0.3]]; }
-  return {id:uid(), w, pts:pts.map(([a, b]) => v ? [r2(r.x + a), r2(r.y + b)] : [r2(r.x + b), r2(r.y + a)])}; }
+  return {id:uid(), w, kieu:pts.length === 4 ? 'U' : 'I', pts:pts.map(([a, b]) => v ? [r2(r.x + a), r2(r.y + b)] : [r2(r.x + b), r2(r.y + a)])}; }
+// ---------- Hộp thoại vẽ thang ----------
+let stairCfg = {kieu:'L', w:1.0}, sp = null;
+(() => { const d = document.createElement('div'); d.id = 'sdlg'; d.hidden = true;
+  d.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(20,30,35,.35);display:flex;align-items:center;justify-content:center;padding:16px';
+  const ic = {I:'M12 3v18M8 7h8M8 11h8M8 15h8', L:'M6 21V8h12M3 12h6M3 16h6M14 5v6M18 5v6', U:'M7 21V6h10v15M4 11h6M4 16h6M14 11h6M14 16h6'};
+  d.innerHTML = `<div style="background:var(--paper,#fff);border-radius:12px;padding:16px 18px;width:min(340px,100%);box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px">
+    <b style="font-size:15px">Vẽ thang</b><div style="display:flex;gap:8px;margin:12px 0">${Object.keys(STAIR_K).map(k => `<button data-sk="${k}" style="flex:1;padding:8px 4px;border:1.5px solid #ccd;border-radius:8px;background:none;cursor:pointer"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${ic[k]}"/></svg><div>${STAIR_K[k][0]}</div></button>`).join('')}</div>
+    <label>Bề rộng 1 vế thang (m)</label><input id="sdw" type="number" step="0.05" min="0.6" style="width:100%;margin:4px 0 8px">
+    <p id="sdinfo" class="note" style="margin:6px 0 12px"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button id="sdno">Hủy</button><button id="sdok" style="background:var(--acc);color:#fff;border:0;border-radius:6px;padding:6px 14px">Bắt đầu pick điểm</button></div></div>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', e => { const b = e.target.closest('[data-sk]'); if (b) { stairCfg.kieu = b.dataset.sk; sdSync(); } if (e.target === d || e.target.id === 'sdno') closeStairDlg(); if (e.target.id === 'sdok') startStair(); });
+  d.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeStairDlg(); if (e.key === 'Enter') startStair(); }); })();
+function sdSync() { const n = stepN(F().cao); document.querySelectorAll('[data-sk]').forEach(b => { const on = b.dataset.sk === stairCfg.kieu; b.style.borderColor = on ? 'var(--acc)' : '#ccd'; b.style.color = on ? 'var(--acc)' : ''; });
+  $('sdinfo').textContent = `Cao tầng ${F().cao.toFixed(2)} m → ${n} bậc (lẻ), cổ bậc ${(F().cao / n * 100).toFixed(1)} cm. Sau khi bấm, pick lần lượt: ${STAIR_K[stairCfg.kieu][2]}.`; }
+function openStairDlg() { closePops(); $('sdw').value = stairCfg.w; sdSync(); $('sdlg').hidden = false; $('sdlg').style.display = 'flex'; setTimeout(() => $('sdw').focus(), 30); }
+function closeStairDlg() { $('sdlg').hidden = true; $('sdlg').style.display = 'none'; }
+function startStair() { stairCfg.w = Math.max(0.6, parseFloat($('sdw').value) || 1); closeStairDlg(); sp = {pts:[], cur:null}; setTool('thang'); stairHint(); }
+function stairHint() { const lb = STAIR_K[stairCfg.kieu][2].split(', '); $('hint').textContent = `${STAIR_K[stairCfg.kieu][0]}, rộng vế ${stairCfg.w} m · pick ${lb[sp.pts.length]} (${sp.pts.length + 1}/${lb.length}) · Esc để thôi`; }
+function stairPick(p) { if (!sp) { openStairDlg(); return; } const last = sp.pts[sp.pts.length - 1], q = last ? snapEnd({x:last[0], y:last[1]}, p) : (([x, y]) => ({x, y}))(snap2(p));
+  if (last && Math.hypot(q.x - last[0], q.y - last[1]) < 0.3) return; sp.pts.push([q.x, q.y]); snapMark = null;
+  if (sp.pts.length >= STAIR_K[stairCfg.kieu][1]) { commit(); const s = {id:uid(), w:stairCfg.w, kieu:stairCfg.kieu, pts:sp.pts}; F().stairs.push(s); sp = null; sel = s.id; ms.clear(); setTool('chon'); save(); return; }
+  stairHint(); draw(); }
 // Ký hiệu cửa đi: cánh nét liền, cung hướng mở nét đứt. huong: bit 1 = đảo bản lề, bit 2 = đảo phía mở
 function doorSym(o, ux, uy, px, col) { const r = o.rong, h = o.huong || 0, flip = h & 1, side = h & 2 ? -1 : 1;
   const P2 = (u, v) => [o.x + u * ux - v * uy, o.y + u * uy + v * ux];
@@ -378,7 +421,10 @@ function draw() {
     t.push(`<line x1="${b.x}" y1="${b.y}" x2="${c.x}" y2="${c.y}" stroke="var(--acc)" stroke-width="${px}" stroke-dasharray="${3 * px}" pointer-events="none"/><circle cx="${b.x}" cy="${b.y}" r="${4 * px}" fill="var(--acc)" pointer-events="none"/>`); }
   if (drag && drag.k === 'rv') { const pg = drag.r.pts, n = pg.length, i = drag.i, s = sarea(pg) > 0 ? -1 : 1; t.push(dimSvg(pg[(i - 1 + n) % n], pg[i], px, s) + dimSvg(pg[i], pg[(i + 1) % n], px, s)); }
   if (drag && (drag.k === 'size' || drag.k === 'new')) { const q = drag.k === 'new' ? drag.rect : drag.r; if (q.w > 0.01 || q.h > 0.01) t.push(dimSvg([q.x, q.y], [q.x + q.w, q.y], px, -1) + dimSvg([q.x, q.y + q.h], [q.x, q.y], px, -1)); }
-  if (drag || tool === 'copy') t.push(snapMark2svg(px));
+  if (tool === 'thang' && sp && sp.pts.length) { const pts = sp.cur ? [...sp.pts, sp.cur] : sp.pts, l = pts[pts.length - 1], a = pts[pts.length - 2] || l;
+    t.push(stairSvg({pts, w:stairCfg.w}, fl.cao, px, true)); sp.pts.forEach(([x, y]) => t.push(`<circle cx="${x}" cy="${y}" r="${4 * px}" fill="var(--acc)" pointer-events="none"/>`));
+    if (sp.cur) t.push(`<text x="${l[0] + 10 * px}" y="${l[1] - 10 * px}" font-size="${12 * px}" font-weight="700" fill="#d9480f" stroke="#fff" stroke-width="${3 * px}" paint-order="stroke">${Math.hypot(l[0] - a[0], l[1] - a[1]).toFixed(2)} m</text>`); }
+  if (drag || tool === 'copy' || tool === 'thang') t.push(snapMark2svg(px));
   if (drag && drag.k === 'new') { const q = drag.rect; t.push(`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="none" stroke="var(--acc)" stroke-dasharray="${4 * px}" stroke-width="${2 * px}"/>`); }
   svg.innerHTML = t.join('');
   panels();
@@ -396,16 +442,16 @@ svg.addEventListener('pointerdown', e => {
   // Trượt khung nhìn: chuột phải / giữa, hoặc giữ phím Space + kéo chuột trái
   if (spaceDown || e.button === 1 || e.button === 2) { drag = {k:'pan', sx:e.clientX, sy:e.clientY, vb:vb.slice()}; return; }
   // Trên cảm ứng: chờ nhấc ngón mới đặt nội thất / cửa, để chụm 2 ngón không đặt nhầm
-  if ((e.pointerType === 'touch' && /noithat|cua_di|cua_so|copy/.test(tool)) || (tool === 'note' && e.button === 0)) { e.preventDefault(); drag = {k:'tap', p}; return; }
-  if ((tool === 'noithat' || tool === 'note' || tool === 'copy') && e.button === 0) { place(p); return; }
-  if ((tool === 'line' || tool === 'thang') && e.button === 0) { const [x, y] = snap2(p), a = {x, y}; drag = {k:tool === 'line' ? 'line' : 'stair', a, b:{...a}}; return; }
+  if ((e.pointerType === 'touch' && /noithat|cua_di|cua_so|copy|thang/.test(tool)) || (tool === 'note' && e.button === 0)) { e.preventDefault(); drag = {k:'tap', p}; return; }
+  if ((tool === 'noithat' || tool === 'note' || tool === 'copy' || tool === 'thang') && e.button === 0) { place(p); return; }
+  if (tool === 'line' && e.button === 0) { const [x, y] = snap2(p), a = {x, y}; drag = {k:'line', a, b:{...a}}; return; }
   if (el.dataset.le && e.button === 0) { const [id, i] = el.dataset.le.split(','), l = fl.lines.find(q => q.id === id); commit(); drag = {k:'lend', l, i:+i, o:{...l}}; return; }
   if ((el.dataset.rv || el.dataset.rm) && e.button === 0) { const r = fl.rooms.find(q => q.id === sel); if (!r) return; commit(); const orig = JSON.parse(JSON.stringify(r));
     if (!r.pts) r.pts = rpoly(r).map(q => q.slice()); let i = +(el.dataset.rv || el.dataset.rm);
     if (el.dataset.rm) { const a = r.pts[i - 1], b = r.pts[i % r.pts.length]; r.pts.splice(i, 0, [r2((a[0] + b[0]) / 2), r2((a[1] + b[1]) / 2)]); }
     drag = {k:'rv', r, i, orig}; draw(); return; }
   if ((el.dataset.sv || el.dataset.sm) && e.button === 0) { const [id, j] = (el.dataset.sv || el.dataset.sm).split(','), s = fl.stairs.find(q => q.id === id); let i = +j; commit(); const o = s.pts.map(q => q.slice());
-    if (el.dataset.sm) { const [a, b] = s.pts[i - 1], [c, d] = s.pts[i]; s.pts.splice(i, 0, [r2((a + c) / 2), r2((b + d) / 2)]); }
+    if (el.dataset.sm) { const [a, b] = s.pts[i - 1], [c, d] = s.pts[i]; s.pts.splice(i, 0, [r2((a + c) / 2), r2((b + d) / 2)]); delete s.kieu; }
     drag = {k:'sv', s, i, o}; draw(); return; }
   const hid = el.dataset.r || el.dataset.f || el.dataset.o || el.dataset.l || el.dataset.n || el.dataset.st;
   if (tool === 'chon' && hid && e.button === 0) {
@@ -449,6 +495,7 @@ function endEdit(ok) { if (!edNote) return; const {n, isNew} = edNote, ed = $('n
   draw(); save(); }
 function place(p) { const fl = F();
   if (tool === 'copy') { copyClick(p); return; }
+  if (tool === 'thang') { stairPick(p); return; }
   if (tool === 'note') { commit(); const n = {id:uid(), x:r2(Math.round(p.x * 20) / 20), y:r2(Math.round(p.y * 20) / 20), text:'', s:0.32}; fl.notes.push(n); sel = n.id; ms.clear(); draw(); editNote(n, true); return; }
   if (tool === 'noithat') { commit(); const f = N(fkey, r2(Math.round(p.x * 20) / 20), r2(Math.round(p.y * 20) / 20), 0); fl.furn.push(f); sel = f.id; ms.clear(); draw(); save(); return; }
   const ws = RW(fl), i = wallAt(ws, p.x, p.y, COARSE ? 0.6 : 0.4); if (i < 0) { toast('Bấm gần một bức tường để đặt cửa'); return; }
@@ -473,6 +520,7 @@ svg.addEventListener('pointermove', e => {
   if (pinch && tp.size >= 2) { const [a, b] = [...tp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = pinch.d / d;
     const rc = svg.getBoundingClientRect(), w = pinch.vb[2] * k, h = pinch.vb[3] * k, s = Math.max(w / rc.width, h / rc.height);
     vb = [pinch.m0.x - (m[0] - rc.left - (rc.width - w / s) / 2) * s, pinch.m0.y - (m[1] - rc.top - (rc.height - h / s) / 2) * s, w, h]; draw(); return; }
+  if (!drag && tool === 'thang' && sp && sp.pts.length && e.pointerType !== 'touch') { const l = sp.pts[sp.pts.length - 1], q = snapEnd({x:l[0], y:l[1]}, pt(e)); sp.cur = [q.x, q.y]; draw(); return; }
   if (!drag && tool === 'copy' && cp && cp.base) { const [sx, sy] = snap2(pt(e), cp.ids); cp.cur = {x:sx, y:sy}; draw(); return; }
   if (!drag) return; const p = pt(e);
   if (drag.k === 'tap') return;
@@ -547,12 +595,12 @@ svg.addEventListener('contextmenu', e => e.preventDefault());
 svg.addEventListener('wheel', e => { e.preventDefault(); const p = pt(e), k = e.deltaY > 0 ? 1.12 : 0.89;
   vb = [p.x - (p.x - vb[0]) * k, p.y - (p.y - vb[1]) * k, vb[2] * k, vb[3] * k]; draw(); }, {passive:false});
 function del() { const fl = F(), s = selIds(); if (!s.size) return; commit(); fl.rooms = fl.rooms.filter(r => !s.has(r.id)); fl.ops = fl.ops.filter(o => !s.has(o.id)); fl.furn = fl.furn.filter(o => !s.has(o.id)); fl.lines = fl.lines.filter(o => !s.has(o.id)); fl.notes = fl.notes.filter(o => !s.has(o.id)); fl.stairs = fl.stairs.filter(o => !s.has(o.id)); sel = null; ms.clear(); draw(); save(); }
-function rot() { const s = selIds(), fs = F().furn.filter(q => s.has(q.id)), os = F().ops.filter(q => s.has(q.id) && q.loai !== 'cua_so'); if (!fs.length && !os.length) return; commit();
-  fs.forEach(f => f.rot = ((f.rot || 0) + 90) % 360); os.forEach(o => o.huong = ((o.huong || 0) + 1) % 4); draw(); save(); }
+function rot() { const s = selIds(), fs = F().furn.filter(q => s.has(q.id)), os = F().ops.filter(q => s.has(q.id) && q.loai !== 'cua_so'), ss = F().stairs.filter(q => s.has(q.id)); if (!fs.length && !os.length && !ss.length) return; commit();
+  ss.forEach(q => stairXf(q, 'rot')); fs.forEach(f => f.rot = ((f.rot || 0) + 90) % 360); os.forEach(o => o.huong = ((o.huong || 0) + 1) % 4); draw(); save(); }
 svg.addEventListener('dblclick', e => { const rv = e.target.dataset.rv, r = rv !== undefined && F().rooms.find(q => q.id === sel);
   if (r && r.pts && r.pts.length > 3) { commit(); r.pts.splice(+rv, 1); syncRoom(r); draw(); save(); return; }
   const v = e.target.dataset.sv; if (!v) return; const [id, i] = v.split(','), s = F().stairs.find(q => q.id === id);
-  if (s && s.pts.length > 2) { commit(); s.pts.splice(+i, 1); draw(); save(); } });
+  if (s && s.pts.length > 2) { commit(); s.pts.splice(+i, 1); delete s.kieu; draw(); save(); } });
 function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(P)); P = JSON.parse(undo.pop()); sel = null; ms.clear(); load(); }
 // Mở bản đã lưu trước khi có nội thất: thêm nội thất mẫu nếu chưa có món nào
 if (P.floors.every(f => !f.furn.length)) { const m = mau(); P.floors.forEach((f, i) => { if (m.floors[i]) f.furn = m.floors[i].furn; }); }
@@ -608,7 +656,7 @@ function syncTools() {
     b.classList.toggle('on', a === 'multi' ? multi : a === 'chon' ? tool === 'chon' && !multi : a === 'v3d' ? view3d : /^(cua_|line$|note$|thang$|copy$)/.test(a) ? tool === a :
       a.startsWith('room:') ? tool === 'phong' && ($('pal').dataset.loai || 'ngu') === a.slice(5) : a.startsWith('f:') ? tool === 'noithat' && fkey === a.slice(2) : false); });
 }
-function setTool(t) { tool = t; closePops(); syncTools();
+function setTool(t) { if (t === 'thang' && !sp) { openStairDlg(); return; } if (t !== 'thang') sp = null; tool = t; closePops(); syncTools();
   $('hint').textContent = {chon:multi ? 'Chọn nhiều: chạm/bấm từng món để thêm hoặc bớt · kéo một món đã chọn để di chuyển cả nhóm' : 'Bấm chọn phòng rồi kéo để dời · giữ chuột trái kéo (trên nền hoặc phòng chưa chọn) để quét chọn: trái→phải nằm trọn, phải→trái cắt qua · Ctrl/Shift + click thêm/bớt · trượt khung: chuột phải/giữa, Space + kéo, hoặc 1 ngón kéo chỗ trống trên điện thoại · lăn chuột hoặc chụm 2 ngón để zoom',
     phong:'Kéo một hình chữ nhật trên lưới để vẽ ' + TYPES[$('pal').dataset.loai || 'ngu'][0].toLowerCase(), cua_di:'Bấm lên một bức tường để đặt cửa đi · R để đổi hướng mở', copy:'Sao chép: bấm điểm gốc, rồi bấm điểm đặt bản sao · Esc để thôi', thang:'Kéo từ chân thang theo hướng đi lên · số bậc tự tính theo chiều cao tầng (lẻ, cổ bậc 16–18 cm)',cua_so:'Bấm lên một bức tường để đặt cửa sổ', line:'Kéo từ điểm đầu tới điểm cuối để vẽ đường · tự bắt ngang / dọc', note:'Bấm vào chỗ cần ghi chú rồi gõ chữ · Enter để xong · bấm lại chữ đã chọn để sửa',
     noithat:'Bấm lên mặt bằng để đặt "' + FURN[fkey][0] + '" · R để xoay · Esc để thôi'}[tool]; draw(); }
@@ -643,9 +691,12 @@ function panels() {
   $('fso').value = fl.so; $('fcao').value = fl.cao; $('ften').value = fl.ten;
   const r = fl.rooms.find(q => q.id === sel), o = fl.ops.find(q => q.id === sel), fu = fl.furn.find(q => q.id === sel);
   const stp = fl.stairs.find(q => q.id === sel);
-  if (!ms.size && stp) { const n = stepN(fl.cao), h = fl.cao / n, L = plen(stp.pts), b = L / n, k = 2 * h + b, ok = k >= 0.6 && k <= 0.64;
-    $('prop').innerHTML = `<p><b>Thang</b> · dài theo đường hướng ${L.toFixed(2)} m</p><table><tr><td>Cao tầng</td><td>${fl.cao.toFixed(2)} m</td></tr><tr><td>Số bậc (lẻ)</td><td><b>${n} bậc</b></td></tr><tr><td>Cổ bậc</td><td>${(h * 100).toFixed(1)} cm</td></tr><tr><td>Mặt bậc</td><td>${(b * 100).toFixed(1)} cm</td></tr><tr><td>2h + b</td><td style="color:${ok ? 'var(--acc)' : '#b5452d'}">${(k * 100).toFixed(1)} cm ${ok ? '✓' : '(nên 60–64)'}</td></tr></table>
-    <label>Bề rộng vế thang (m)</label><input data-k="w" type="number" step="0.05" value="${stp.w || 1}"><p class="note">Kéo chấm tròn ở đầu / cuối để kéo dài, thu ngắn · kéo dấu + giữa đoạn để bẻ hướng thang · bấm đúp chấm tròn để bỏ điểm gấp.</p>`; }
+  if (!ms.size && stp) { const G = stairGeo(stp, fl.cao), h = G.h, kk = stairKind(stp), fls = G.segs.filter(g => g.fl);
+    const rows = fls.map((g, i) => { const k = 2 * h + g.bd, ok = k >= 0.6 && k <= 0.64; return `<tr><td>Vế ${i + 1}</td><td>${g.m} bậc · mặt ${(g.bd * 100).toFixed(1)} cm · <span style="color:${ok ? 'var(--acc)' : '#b5452d'}">2h+b ${(k * 100).toFixed(0)}${ok ? ' ✓' : ''}</span></td></tr>`; }).join('');
+    $('prop').innerHTML = `<p><b>${kk ? STAIR_K[kk][0] : 'Thang'}</b> · ${stp.pts.length - 2 > 0 ? stp.pts.length - 2 + ' chiếu nghỉ' : 'không chiếu nghỉ'}</p><table><tr><td>Cao tầng</td><td>${fl.cao.toFixed(2)} m</td></tr><tr><td>Tổng số bậc</td><td><b>${G.n} bậc</b> (lẻ) · cổ ${(h * 100).toFixed(1)} cm</td></tr>${rows}</table>
+    <label>Bề rộng 1 vế thang (m)</label><input data-k="w" type="number" step="0.05" value="${stp.w || 1}">
+    <div class="g2" style="margin-top:8px"><button data-act="st_rot">Xoay 90° (R)</button><button data-act="st_ve">Chuyển vế</button></div><button data-act="st_dao" style="margin-top:6px;width:100%">Đảo chiều lên</button>
+    <p class="note">Kéo chấm tròn để chỉnh điểm đầu, chiếu nghỉ, điểm cuối · 2h+b nên 60–64 cm (đỏ: vế quá ngắn hoặc quá dài).</p>`; }
   else if (ms.size) $('prop').innerHTML =`<p><b>Đang chọn ${selIds().size} đối tượng</b></p><p class="note">Ctrl + click: thêm · Shift + click: bỏ bớt · kéo một món để di chuyển cả nhóm · E xóa · R xoay nội thất · bấm nền để bỏ chọn.</p>`;
   else if (fl.lines.some(q => q.id === sel)) { const l = fl.lines.find(q => q.id === sel); $('prop').innerHTML = `<p><b>Đường</b> · dài ${Math.hypot(l.x2 - l.x1, l.y2 - l.y1).toFixed(2)} m</p>
     <div class="g2"><div><label>X đầu</label><input data-k="x1" type="number" step="0.05" value="${l.x1}"></div><div><label>Y đầu</label><input data-k="y1" type="number" step="0.05" value="${l.y1}"></div>
@@ -664,6 +715,7 @@ function panels() {
 }
 $('prop').addEventListener('click', e => { const a = e.target.dataset.act, rr = a === 'rect' && F().rooms.find(q => q.id === sel);
   if (rr) { commit(); delete rr.pts; draw(); save(); return; }
+  const sx = a && a.startsWith('st_') && F().stairs.find(q => q.id === sel); if (sx) { commit(); stairXf(sx, a.slice(3)); draw(); save(); return; }
   const o = a && F().ops.find(q => q.id === sel); if (!o) return; commit(); o.huong = (o.huong || 0) ^ (a === 'lat' ? 1 : 2); draw(); save(); });
 $('prop').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; const fl = F(), it = fl.rooms.find(q => q.id === sel) || fl.ops.find(q => q.id === sel) || fl.furn.find(q => q.id === sel) || fl.lines.find(q => q.id === sel) || fl.notes.find(q => q.id === sel) || fl.stairs.find(q => q.id === sel); if (!it) return;
   commit(); const v = e.target.value; it[k] = e.target.type === 'number' || k === 'rot' || k === 's' ? r2(parseFloat(v) || 0) : v;
@@ -687,7 +739,9 @@ function exportModel() {
   P.floors.forEach(f => { const all = walls(f), ws = all.filter(w => !w.ranh), [x0, y0, x1, y1] = bbox(f.rooms), n = stepN(f.cao);
     for (let s = 0; s < f.so; s++) { k++;
       tang.push({ten:'Tầng ' + k, cao_do:r2(z), cao_tang:f.cao, san:{x0, y0, x1, y1}, tuong:ws, ranh_gioi:all.filter(w => w.ranh).map(w => ({x1:w.x1, y1:w.y1, x2:w.x2, y2:w.y2})),
-        thang:f.stairs.map(st => ({duong_huong:st.pts, rong:st.w || 1, so_bac:n, cao_co:Math.round(f.cao / n * 1000) / 1000, mat_bac:Math.round(plen(st.pts) / n * 1000) / 1000})),
+        thang:f.stairs.map(st => { const G = stairGeo(st, f.cao); return {kieu:stairKind(st), duong_huong:st.pts, rong:st.w || 1, so_bac:n, cao_co:r4(G.h),
+          ve:G.segs.filter(g => g.fl).map(g => ({tu:[r4(g.a[0] + g.u[0] * g.s0), r4(g.a[1] + g.u[1] * g.s0)], den:[r4(g.a[0] + g.u[0] * (g.s0 + g.fl)), r4(g.a[1] + g.u[1] * (g.s0 + g.fl))], so_bac:g.m, mat_bac:r4(g.bd)})),
+          chieu_nghi:st.pts.slice(1, -1).map(q => ({tam:q, canh:st.w || 1}))}; }),
         lo_mo:f.ops.map(o => ({loai:o.loai, x:o.x, y:o.y, rong:o.rong, cao_bau:o.cao_bau, huong_mo:o.huong || 0, tuong_index:wallAt(ws, o.x, o.y, 0.05)})).filter(o => o.tuong_index >= 0),
         phong:f.rooms.map(r => { const [cx, cy] = rcen(r); return {ten:r.ten, cx:r2(cx), cy:r2(cy), dien_tich:r2(rarea(r)), duong_bien:rpoly(r).map(q => [r2(q[0]), r2(q[1])])}; }),
         duong:f.lines.map(l => ({x1:l.x1, y1:l.y1, x2:l.x2, y2:l.y2})), ghi_chu:f.notes.map(n => ({x:n.x, y:n.y, noi_dung:n.text, co_chu:n.s})),
@@ -719,9 +773,12 @@ function wquad(w, t1, t2, e) { const {ux, uy} = wproj(w, w.x1, w.y1), P2 = (t, v
 function build3() {
   V.faces = []; let z = 0; const t = 0.1;
   P.floors.forEach(f => { const ws = RW(f), n = stepN(f.cao), hb = f.cao / n; for (let s = 0; s < f.so; s++) {
-    f.stairs.forEach(st => { const L = plen(st.pts), w = st.w || 1; for (let i = 0; i < n; i++) { const [xa, ya, ux, uy] = pAt(st.pts, L * (i + 0.02) / n), [xb, yb] = pAt(st.pts, L * (i + 0.98) / n);
-      if (Math.abs(ux) > 0.01 && Math.abs(uy) > 0.01) continue; const hx = Math.abs(uy) * w / 2, hy = Math.abs(ux) * w / 2;
-      box([Math.min(xa, xb) - hx, Math.min(ya, yb) - hy, z + 0.12 + i * hb], [Math.max(xa, xb) + hx, Math.max(ya, yb) + hy, z + 0.12 + (i + 1) * hb], '#c9c2b4'); } });
+    // Bậc và chiếu nghỉ: mỗi bậc là 1 khối cao h, chiếu nghỉ nằm ở cao độ bậc cuối của vế trước
+    f.stairs.forEach(st => { const G = stairGeo(st, f.cao), w = G.w, zz = i => z + 0.12 + i * hb; let idx = 0;
+      G.segs.forEach((g, si) => {
+        if (g.fl) { for (let k = 0; k < g.t; k++) { idx++; prism(bandPoly(g.a, g.u, g.s0 + k * g.bd, g.s0 + (k + 1) * g.bd, w), zz(idx - 1), zz(idx), '#c9c2b4'); } idx++; }
+        else prism(bandPoly(g.a, g.u, 0, g.L, w), zz(idx - 1), zz(idx), '#d8d0bf');
+        if (si < G.segs.length - 1) prism(cnSquare(st.pts[si + 1], g.u, w), zz(idx - 1), zz(idx), '#d8d0bf'); }); });
     f.rooms.forEach(r => { if (r.loai !== 'gieng_troi' || z === 0) prism(rpoly(r), z, z + 0.12, TYPES[r.loai] ? TYPES[r.loai][1] : '#eee'); });
     ws.forEach(w => { const d = (w.ngoai ? 0.22 : 0.11) / 2, L = wproj(w, w.x1, w.y1).L; prism(wquad(w, -d, L + d, d), z, z + f.cao, w.ngoai ? '#ddd6c6' : '#f1eee6'); });
     f.ops.forEach(o => { const i = wallAt(ws, o.x, o.y, 0.05); if (i < 0) return; const w = ws[i], t0 = wproj(w, o.x, o.y).t, e = (w.ngoai ? 0.13 : 0.08), win = o.loai === 'cua_so';
