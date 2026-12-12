@@ -276,10 +276,44 @@ function doorSym(o, ux, uy, px, col) { const r = o.rong, h = o.huong || 0, flip 
     return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="${1.8 * px}" pointer-events="none"/><path d="M${bx} ${by}A${len} ${len} 0 0 ${sw} ${cx} ${cy}" fill="none" stroke="${col}" stroke-width="${px}" stroke-dasharray="${4 * px} ${3 * px}" pointer-events="none"/>`; };
   return o.loai === 'cua_chinh' ? leaf(-r / 2, r / 2, 1) + leaf(r / 2, r / 2, -1) : flip ? leaf(r / 2, r, -1) : leaf(-r / 2, r, 1); }
 function wallAt(ws, x, y, tol) { let best = -1, d = tol; ws.forEach((w, i) => { const q = wproj(w, x, y); if (q.t >= -1e-6 && q.t <= q.L + 1e-6 && q.d < d) { d = q.d; best = i; } }); return best; }
-// Bắt điểm góc phòng: lưới 5 cm, rồi hút vào góc phòng khác / góc lô đất ở gần
-function snapPt(p, self) { let x = r2(Math.round(p.x * 20) / 20), y = r2(Math.round(p.y * 20) / 20), best = COARSE ? 0.35 : 0.25;
-  const cand = [[0, 0], [P.rong, 0], [P.rong, P.sau], [0, P.sau]]; F().rooms.forEach(r => { if (r !== self) cand.push(...rpoly(r)); });
-  cand.forEach(([a, b]) => { const d = Math.hypot(a - p.x, b - p.y); if (d < best) { best = d; x = a; y = b; } }); return [x, y]; }
+// ---------- Bắt điểm kiểu CAD ----------
+// Thứ tự: điểm cuối / giao điểm / trung điểm của đối tượng khác → điểm trên cạnh → gióng thẳng hàng theo điểm khác → lưới 5 cm
+let snapMark = null;
+const pxm = () => vb[2] / Math.max(1, $('cv').clientWidth), r4 = v => Math.round(v * 1e4) / 1e4;
+function segX(a, b, c, d) { const rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1], den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) return null;
+  const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / den;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6 ? [a[0] + t * rx, a[1] + t * ry] : null; }
+function snapData(skip) { const fl = F(), pts = [], segs = [], add = (x, y, k) => pts.push([x, y, k]), sg = (a, b) => { segs.push([a, b]); add(a[0], a[1], 'end'); add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'mid'); };
+  const lot = [[0, 0], [P.rong, 0], [P.rong, P.sau], [0, P.sau]]; lot.forEach((a, i) => sg(a, lot[(i + 1) % 4]));
+  fl.rooms.forEach(r => { if (skip.has(r.id)) return; const p = rpoly(r); p.forEach((a, i) => sg(a, p[(i + 1) % p.length])); });
+  fl.lines.forEach(l => { if (!skip.has(l.id)) sg([l.x1, l.y1], [l.x2, l.y2]); });
+  fl.stairs.forEach(s => { if (!skip.has(s.id)) s.pts.forEach(q => add(q[0], q[1], 'end')); });
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) { const q = segX(...segs[i], ...segs[j]); if (q) add(q[0], q[1], 'int'); }
+  return {pts, segs}; }
+function snap2(p, skip, pointOnly) { const tol = (COARSE ? 22 : 12) * pxm(), {pts, segs} = snapData(skip || new Set()); snapMark = null;
+  let best = null, bd = tol; pts.forEach(q => { const d = Math.hypot(q[0] - p.x, q[1] - p.y) + (q[2] === 'mid' ? tol * 0.25 : 0); if (d < bd) { bd = d; best = q; } });
+  if (best) { snapMark = {x:best[0], y:best[1], k:best[2]}; return [r4(best[0]), r4(best[1])]; }
+  let nb = null; bd = tol; segs.forEach(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) return; const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2));
+    let x = a[0] + t * dx, y = a[1] + t * dy; if (Math.abs(dy) < 1e-9) x = Math.round(x * 20) / 20; else if (Math.abs(dx) < 1e-9) y = Math.round(y * 20) / 20; const d = Math.hypot(x - p.x, y - p.y); if (d < bd) { bd = d; nb = [x, y]; } });
+  if (nb) { snapMark = {x:nb[0], y:nb[1], k:'near'}; return [r4(nb[0]), r4(nb[1])]; }
+  if (pointOnly) return null;
+  let x = Math.round(p.x * 20) / 20, y = Math.round(p.y * 20) / 20, gx = null, gy = null, dxm = tol * 0.7, dym = tol * 0.7;
+  pts.forEach(q => { if (q[2] === 'mid') return; const ex = Math.abs(q[0] - p.x), ey = Math.abs(q[1] - p.y); if (ex < dxm) { dxm = ex; x = q[0]; gx = q; } if (ey < dym) { dym = ey; y = q[1]; gy = q; } });
+  snapMark = gx || gy ? {x, y, k:'grid', gx, gy} : null; return [r4(x), r4(y)]; }
+// Điểm cuối đường / thang: ưu tiên bắt điểm, không có thì lưới 5 cm + tự bắt ngang / dọc
+function snapEnd(a, p, skip) { const s = snap2(p, skip, true); return s ? {x:s[0], y:s[1]} : (snapMark = null, lineEnd(a, p)); }
+function shiftRoom(r, dx, dy) { r.x = r4(r.x + dx); r.y = r4(r.y + dy); if (r.pts) r.pts = r.pts.map(([x, y]) => [r4(x + dx), r4(y + dy)]); }
+function snapMark2svg(px) { const m = snapMark; if (!m) return ''; const s = 6 * px, c = '#d9480f', sw = `stroke="${c}" stroke-width="${1.6 * px}" fill="none" pointer-events="none"`; let o = '';
+  [m.gx, m.gy].forEach(g => { if (g) o += `<line x1="${g[0]}" y1="${g[1]}" x2="${m.x}" y2="${m.y}" stroke="${c}" stroke-width="${px}" stroke-dasharray="${4 * px} ${3 * px}" pointer-events="none"/>`; });
+  o += {end:`<rect x="${m.x - s}" y="${m.y - s}" width="${2 * s}" height="${2 * s}" ${sw}/>`, int:`<path d="M${m.x - s} ${m.y - s}L${m.x + s} ${m.y + s}M${m.x + s} ${m.y - s}L${m.x - s} ${m.y + s}" ${sw}/>`,
+    mid:`<path d="M${m.x} ${m.y - s * 1.2}L${m.x + s * 1.1} ${m.y + s * 0.8}H${m.x - s * 1.1}Z" ${sw}/>`, near:`<circle cx="${m.x}" cy="${m.y}" r="${s}" ${sw}/><path d="M${m.x - s} ${m.y - s}L${m.x + s} ${m.y + s}" ${sw}/>`, grid:`<circle cx="${m.x}" cy="${m.y}" r="${s * 0.5}" ${sw}/>`}[m.k] || '';
+  const lb = {end:'Điểm cuối', int:'Giao điểm', mid:'Trung điểm', near:'Trên cạnh', grid:'Gióng'}[m.k];
+  if (lb) o += `<text x="${m.x + s * 1.6}" y="${m.y - s * 1.4}" font-size="${10 * px}" fill="${c}" stroke="var(--paper)" stroke-width="${3 * px}" paint-order="stroke" pointer-events="none">${lb}</text>`;
+  return o; }
+// Kích thước 2 cạnh gặp nhau tại điểm đang kéo
+function dimSvg(a, b, px, out) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) return ''; const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy * out, ny = ux * out, o = 16 * px, c = '#d9480f';
+  const mx = (a[0] + b[0]) / 2 + nx * o, my = (a[1] + b[1]) / 2 + ny * o;
+  return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${2.5 * px}" pointer-events="none"/><text x="${mx}" y="${my + 4 * px}" font-size="${13 * px}" font-weight="700" text-anchor="middle" fill="${c}" stroke="#fff" stroke-width="${4 * px}" paint-order="stroke" pointer-events="none">${L.toFixed(2)} m</text>`; }
 
 // ---------- Vẽ mặt bằng (SVG, đơn vị mét) ----------
 const svg = $('svg'); let vb = null;
@@ -342,6 +376,9 @@ function draw() {
   if (tool === 'copy' && cp && cp.base) { const b = cp.base, c = cp.cur || b, dx = c.x - b.x, dy = c.y - b.y;
     objBoxes(fl).filter(q => cp.ids.has(q[0])).forEach(([, x0, y0, x1, y1]) => t.push(`<rect x="${x0 + dx}" y="${y0 + dy}" width="${x1 - x0}" height="${y1 - y0}" fill="rgba(47,111,94,.08)" stroke="var(--acc)" stroke-width="${1.5 * px}" stroke-dasharray="${5 * px} ${3 * px}" pointer-events="none"/>`));
     t.push(`<line x1="${b.x}" y1="${b.y}" x2="${c.x}" y2="${c.y}" stroke="var(--acc)" stroke-width="${px}" stroke-dasharray="${3 * px}" pointer-events="none"/><circle cx="${b.x}" cy="${b.y}" r="${4 * px}" fill="var(--acc)" pointer-events="none"/>`); }
+  if (drag && drag.k === 'rv') { const pg = drag.r.pts, n = pg.length, i = drag.i, s = sarea(pg) > 0 ? -1 : 1; t.push(dimSvg(pg[(i - 1 + n) % n], pg[i], px, s) + dimSvg(pg[i], pg[(i + 1) % n], px, s)); }
+  if (drag && (drag.k === 'size' || drag.k === 'new')) { const q = drag.k === 'new' ? drag.rect : drag.r; if (q.w > 0.01 || q.h > 0.01) t.push(dimSvg([q.x, q.y], [q.x + q.w, q.y], px, -1) + dimSvg([q.x, q.y + q.h], [q.x, q.y], px, -1)); }
+  if (drag || tool === 'copy') t.push(snapMark2svg(px));
   if (drag && drag.k === 'new') { const q = drag.rect; t.push(`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="none" stroke="var(--acc)" stroke-dasharray="${4 * px}" stroke-width="${2 * px}"/>`); }
   svg.innerHTML = t.join('');
   panels();
@@ -361,8 +398,7 @@ svg.addEventListener('pointerdown', e => {
   // Trên cảm ứng: chờ nhấc ngón mới đặt nội thất / cửa, để chụm 2 ngón không đặt nhầm
   if ((e.pointerType === 'touch' && /noithat|cua_di|cua_so|copy/.test(tool)) || (tool === 'note' && e.button === 0)) { e.preventDefault(); drag = {k:'tap', p}; return; }
   if ((tool === 'noithat' || tool === 'note' || tool === 'copy') && e.button === 0) { place(p); return; }
-  if (tool === 'line' && e.button === 0) { const a = {x:Math.round(p.x * 20) / 20, y:Math.round(p.y * 20) / 20}; drag = {k:'line', a, b:{...a}}; return; }
-  if (tool === 'thang' && e.button === 0) { const a = {x:Math.round(p.x * 20) / 20, y:Math.round(p.y * 20) / 20}; drag = {k:'stair', a, b:{...a}}; return; }
+  if ((tool === 'line' || tool === 'thang') && e.button === 0) { const [x, y] = snap2(p), a = {x, y}; drag = {k:tool === 'line' ? 'line' : 'stair', a, b:{...a}}; return; }
   if (el.dataset.le && e.button === 0) { const [id, i] = el.dataset.le.split(','), l = fl.lines.find(q => q.id === id); commit(); drag = {k:'lend', l, i:+i, o:{...l}}; return; }
   if ((el.dataset.rv || el.dataset.rm) && e.button === 0) { const r = fl.rooms.find(q => q.id === sel); if (!r) return; commit(); const orig = JSON.parse(JSON.stringify(r));
     if (!r.pts) r.pts = rpoly(r).map(q => q.slice()); let i = +(el.dataset.rv || el.dataset.rm);
@@ -395,7 +431,7 @@ svg.addEventListener('pointerdown', e => {
     if (el.dataset.r && sel !== el.dataset.r) { drag = {k:'rbox', rid:el.dataset.r, p, sx:e.clientX, sy:e.clientY}; return; }
     if (el.dataset.r) { sel = el.dataset.r; const r = fl.rooms.find(q => q.id === sel); commit(); drag = {k:'move', r, p, o:{x:r.x, y:r.y, pts:r.pts ? r.pts.map(q => q.slice()) : null}}; draw(); return; }
   }
-  if (tool === 'phong') { drag = {k:'new', p:{x:snap(p.x), y:snap(p.y)}, rect:{x:snap(p.x), y:snap(p.y), w:0, h:0}}; return; }
+  if (tool === 'phong') { const [x, y] = snap2(p); drag = {k:'new', p:{x, y}, rect:{x, y, w:0, h:0}}; return; }
   if (tool === 'cua_di' || tool === 'cua_so') place(p);
 });
 // Điểm cuối đường: bắt lưới 5 cm, tự bắt ngang / dọc khi lệch dưới 6°
@@ -437,7 +473,7 @@ svg.addEventListener('pointermove', e => {
   if (pinch && tp.size >= 2) { const [a, b] = [...tp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = pinch.d / d;
     const rc = svg.getBoundingClientRect(), w = pinch.vb[2] * k, h = pinch.vb[3] * k, s = Math.max(w / rc.width, h / rc.height);
     vb = [pinch.m0.x - (m[0] - rc.left - (rc.width - w / s) / 2) * s, pinch.m0.y - (m[1] - rc.top - (rc.height - h / s) / 2) * s, w, h]; draw(); return; }
-  if (!drag && tool === 'copy' && cp && cp.base) { const [sx, sy] = snapPt(pt(e), null); cp.cur = {x:sx, y:sy}; draw(); return; }
+  if (!drag && tool === 'copy' && cp && cp.base) { const [sx, sy] = snap2(pt(e), cp.ids); cp.cur = {x:sx, y:sy}; draw(); return; }
   if (!drag) return; const p = pt(e);
   if (drag.k === 'tap') return;
   if (drag.k === 'rbox') { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return; sel = null; ms.clear(); drag = {k:'box', p:drag.p, q:p}; }
@@ -445,18 +481,22 @@ svg.addEventListener('pointermove', e => {
   if (drag.k === 'box') drag.q = p;
   if (drag.k === 'gmove') { const dx = snap(p.x - drag.p.x), dy = snap(p.y - drag.p.y); if (dx || dy) drag.moved = true;
     drag.items.forEach(({it, o}) => { if (o.pts) { it.pts = o.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); syncRoom(it); } else if ('x1' in o) { it.x1 = r2(o.x1 + dx); it.y1 = r2(o.y1 + dy); it.x2 = r2(o.x2 + dx); it.y2 = r2(o.y2 + dy); } else { it.x = r2(o.x + dx); it.y = r2(o.y + dy); } }); }
-  if (drag.k === 'line' || drag.k === 'stair') drag.b = lineEnd(drag.a, p);
-  if (drag.k === 'sv') { const s = drag.s, i = drag.i, nb = s.pts[i ? i - 1 : 1], b = lineEnd({x:nb[0], y:nb[1]}, p); s.pts[i] = [b.x, b.y]; }
-  if (drag.k === 'lend') { const l = drag.l, o = drag.o, a = drag.i ? {x:o.x1, y:o.y1} : {x:o.x2, y:o.y2}, b = lineEnd(a, p);
+  if (drag.k === 'line' || drag.k === 'stair') drag.b = snapEnd(drag.a, p);
+  if (drag.k === 'sv') { const s = drag.s, i = drag.i, nb = s.pts[i ? i - 1 : 1], b = snapEnd({x:nb[0], y:nb[1]}, p, new Set([s.id])); s.pts[i] = [b.x, b.y]; }
+  if (drag.k === 'lend') { const l = drag.l, o = drag.o, a = drag.i ? {x:o.x1, y:o.y1} : {x:o.x2, y:o.y2}, b = snapEnd(a, p, new Set([l.id]));
     if (drag.i) { l.x2 = b.x; l.y2 = b.y; } else { l.x1 = b.x; l.y1 = b.y; } }
   if (drag.k === 'fmove') { const f = drag.f; f.x = r2(Math.round((drag.o.x + p.x - drag.p.x) * 20) / 20); f.y = r2(Math.round((drag.o.y + p.y - drag.p.y) * 20) / 20); }
-  if (drag.k === 'move') { const r = drag.r; r.x = r2(snap(drag.o.x + p.x - drag.p.x)); r.y = r2(snap(drag.o.y + p.y - drag.p.y));
-    if (drag.o.pts) { const dx = r.x - drag.o.x, dy = r.y - drag.o.y; r.pts = drag.o.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); syncRoom(r); } }
-  if (drag.k === 'rv') { drag.r.pts[drag.i] = snapPt(p, drag.r); syncRoom(drag.r); }
-  if (drag.k === 'size') { const r = drag.r, o = drag.o, [a, b] = drag.h, sx = snap(p.x), sy = snap(p.y);
-    if (a === 0) { r.x = Math.min(sx, o.x + o.w - 0.5); r.w = r2(o.x + o.w - r.x); } if (a === 1) r.w = r2(Math.max(0.5, sx - o.x));
-    if (b === 0) { r.y = Math.min(sy, o.y + o.h - 0.5); r.h = r2(o.y + o.h - r.y); } if (b === 1) r.h = r2(Math.max(0.5, sy - o.y)); }
-  if (drag.k === 'new') { const a = drag.p, sx = snap(p.x), sy = snap(p.y); drag.rect = {x:Math.min(a.x, sx), y:Math.min(a.y, sy), w:r2(Math.abs(sx - a.x)), h:r2(Math.abs(sy - a.y))}; }
+  if (drag.k === 'move') { const r = drag.r; r.x = drag.o.x; r.y = drag.o.y; if (drag.o.pts) r.pts = drag.o.pts.map(q => q.slice());
+    shiftRoom(r, snap(p.x - drag.p.x), snap(p.y - drag.p.y));
+    // Dời phòng: góc nào của phòng tới gần điểm của đối tượng khác thì hút cả phòng vào đó
+    const tol = (COARSE ? 22 : 12) * pxm(), {pts} = snapData(new Set([r.id])); let bd = tol, sh = null; snapMark = null;
+    rpoly(r).forEach(c => pts.forEach(q => { if (q[2] === 'mid') return; const d = Math.hypot(q[0] - c[0], q[1] - c[1]); if (d < bd) { bd = d; sh = [q[0] - c[0], q[1] - c[1], q]; } }));
+    if (sh) { shiftRoom(r, sh[0], sh[1]); snapMark = {x:sh[2][0], y:sh[2][1], k:sh[2][2]}; } syncRoom(r); }
+  if (drag.k === 'rv') { drag.r.pts[drag.i] = snap2(p, new Set([drag.r.id])); syncRoom(drag.r); }
+  if (drag.k === 'size') { const r = drag.r, o = drag.o, [a, b] = drag.h, [sx, sy] = snap2(p, new Set([r.id]));
+    if (a === 0) { r.x = Math.min(sx, o.x + o.w - 0.5); r.w = r4(o.x + o.w - r.x); } if (a === 1) r.w = r4(Math.max(0.5, sx - o.x));
+    if (b === 0) { r.y = Math.min(sy, o.y + o.h - 0.5); r.h = r4(o.y + o.h - r.y); } if (b === 1) r.h = r4(Math.max(0.5, sy - o.y)); }
+  if (drag.k === 'new') { const a = drag.p, [sx, sy] = snap2(p); drag.rect = {x:Math.min(a.x, sx), y:Math.min(a.y, sy), w:r4(Math.abs(sx - a.x)), h:r4(Math.abs(sy - a.y))}; }
   draw();
 });
 // Quét chọn: kéo trái → phải chọn món nằm trọn trong khung; phải → trái (nét đứt) chọn cả món bị khung cắt qua
@@ -480,7 +520,7 @@ function objBoxes(fl) {
 // ---------- Sao chép (C): bấm điểm gốc → bấm điểm đặt, bấm tiếp để sao thêm, Esc để thôi ----------
 let cp = null;
 function startCopy() { const ids = selIds(); if (!ids.size) { toast('Chọn đối tượng cần sao chép trước, rồi bấm C'); return; } cp = {ids, base:null, cur:null}; setTool('copy'); }
-function copyClick(p) { const [sx, sy] = snapPt(p, null), q = {x:sx, y:sy};
+function copyClick(p) { const [sx, sy] = snap2(p, cp.base ? cp.ids : null), q = {x:sx, y:sy}; snapMark = null;
   if (!cp.base) { cp.base = q; cp.cur = q; $('hint').textContent = 'Bấm điểm đặt bản sao · bấm tiếp để sao thêm · Esc để thôi'; draw(); return; }
   const dx = r2(q.x - cp.base.x), dy = r2(q.y - cp.base.y); if (!dx && !dy) return; const fl = F(); commit();
   const mv = it => { const c = JSON.parse(JSON.stringify(it)); c.id = uid();
@@ -489,7 +529,7 @@ function copyClick(p) { const [sx, sy] = snapPt(p, null), q = {x:sx, y:sy};
   toast('Đã sao chép ' + cp.ids.size + ' đối tượng'); draw(); save(); }
 function endTouch(e) { tp.delete(e.pointerId); if (pinch) { if (tp.size < 2) { pinch = null; drag = null; } return true; } return false; }
 svg.addEventListener('pointercancel', e => { endTouch(e); cancelDrag(); draw(); });
-svg.addEventListener('pointerup', e => {
+svg.addEventListener('pointerup', e => { snapMark = null;
   if (endTouch(e)) return;
   if (drag && drag.k === 'tap') { place(drag.p); drag = null; return; }
   if (drag && drag.k === 'rbox') { sel = drag.rid; ms.clear(); drag = null; draw(); return; }
@@ -500,7 +540,7 @@ svg.addEventListener('pointerup', e => {
   if (drag && drag.k === 'gmove' && drag.tap && !drag.moved) { undo.pop(); ms.delete(drag.tap); if (sel === drag.tap) sel = [...ms].pop() || null; if (ms.size === 1) { sel = [...ms][0]; ms.clear(); } drag = null; draw(); return; }
   if (drag && drag.k === 'box') boxSelect(drag);
   if (drag && drag.k === 'new') { const q = drag.rect; if (q.w >= 0.8 && q.h >= 0.8) { commit(); const lo = $('pal').dataset.loai || 'ngu';
-    const r = {id:uid(), ten:TYPES[lo][0], loai:lo, x:r2(q.x), y:r2(q.y), w:q.w, h:q.h}; F().rooms.push(r); if (lo === 'thang') F().stairs.push(autoStair(r)); sel = r.id; } }
+    const r = {id:uid(), ten:TYPES[lo][0], loai:lo, x:r4(q.x), y:r4(q.y), w:q.w, h:q.h}; F().rooms.push(r); if (lo === 'thang') F().stairs.push(autoStair(r)); sel = r.id; } }
   drag = null; draw(); save();
 });
 svg.addEventListener('contextmenu', e => e.preventDefault());
