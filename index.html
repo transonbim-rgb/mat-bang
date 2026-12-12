@@ -208,22 +208,36 @@ function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = '
 
 // ---------- Tường sinh từ cạnh phòng ----------
 function bbox(rooms) { let a = [1e9, 1e9, -1e9, -1e9]; rooms.forEach(r => { a = [Math.min(a[0], r.x), Math.min(a[1], r.y), Math.max(a[2], r.x + r.w), Math.max(a[3], r.y + r.h)]; }); return a; }
+// Phòng: chữ nhật (x,y,w,h) hoặc đa giác pts khi đã kéo góc tự do; x,y,w,h luôn là khung bao
+function rpoly(r) { return r.pts || [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]; }
+function syncRoom(r) { if (!r.pts || r.ten === undefined) return; const xs = r.pts.map(p => p[0]), ys = r.pts.map(p => p[1]); r.x = r2(Math.min(...xs)); r.y = r2(Math.min(...ys)); r.w = r2(Math.max(...xs) - r.x); r.h = r2(Math.max(...ys) - r.y); }
+function sarea(p) { let a = 0; p.forEach((q, i) => { const n = p[(i + 1) % p.length]; a += q[0] * n[1] - n[0] * q[1]; }); return a / 2; }
+const rarea = r => r.pts ? Math.abs(sarea(r.pts)) : r.w * r.h;
+function rcen(r) { const p = r.pts, A = p ? sarea(p) : 0; if (!p || Math.abs(A) < 1e-6) return [r.x + r.w / 2, r.y + r.h / 2]; let cx = 0, cy = 0;
+  p.forEach((q, i) => { const n = p[(i + 1) % p.length], f = q[0] * n[1] - n[0] * q[1]; cx += (q[0] + n[0]) * f; cy += (q[1] + n[1]) * f; }); return [cx / (6 * A), cy / (6 * A)]; }
+function pip(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+// Tường: gom các cạnh phòng thẳng hàng; mỗi đoạn xét 2 bên — một bên trống = tường ngoài, 2 bên là 2 phòng = tường trong,
+// một phòng phủ cả 2 bên (phòng chồng lên nhau) = ranh giới khu vực nét đứt
 function walls(fl) {
-  const g = {}, add = (k, a, b) => { (g[k] = g[k] || []).push([Math.min(a, b), Math.max(a, b)]); };
-  fl.rooms.forEach(r => { add('h' + r2(r.y), r.x, r.x + r.w); add('h' + r2(r.y + r.h), r.x, r.x + r.w); add('v' + r2(r.x), r.y, r.y + r.h); add('v' + r2(r.x + r.w), r.y, r.y + r.h); });
-  const [x0, y0, x1, y1] = bbox(fl.rooms), out = [];
-  Object.keys(g).forEach(k => {
-    const c = +k.slice(1), hz = k[0] === 'h', iv = g[k].sort((p, q) => p[0] - q[0]), m = [];
-    iv.forEach(i => { const l = m[m.length - 1]; if (l && i[0] <= l[1] + 1e-6) l[1] = Math.max(l[1], i[1]); else m.push(i.slice()); });
-    m.forEach(([a, b]) => { if (b - a < 0.05) return;
-      const ngoai = hz ? (Math.abs(c - y0) < 1e-6 || Math.abs(c - y1) < 1e-6) : (Math.abs(c - x0) < 1e-6 || Math.abs(c - x1) < 1e-6);
-      // Đoạn cạnh nằm lọt trong lòng một phòng khác (2 phòng chồng lên nhau) → chỉ là ranh giới khu vực, vẽ nét đứt
-      const ins = fl.rooms.filter(r => hz ? (c > r.y + 1e-6 && c < r.y + r.h - 1e-6) : (c > r.x + 1e-6 && c < r.x + r.w - 1e-6)).map(r => hz ? [r.x, r.x + r.w] : [r.y, r.y + r.h]);
-      cut(a, b, ins).forEach(([u, v, ranh]) => { if (v - u < 0.02) return;
-        out.push(hz ? {x1:r2(u), y1:c, x2:r2(v), y2:c, ngoai:ngoai && !ranh, ranh} : {x1:c, y1:r2(u), x2:c, y2:r2(v), ngoai:ngoai && !ranh, ranh}); }); });
+  const polys = fl.rooms.map(rpoly), L = {}, out = [];
+  polys.forEach(p => p.forEach((a, i) => { const b = p[(i + 1) % p.length]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy); if (l < 0.02) return; dx /= l; dy /= l;
+    if (dx < -1e-9 || (Math.abs(dx) < 1e-9 && dy < 0)) { dx = -dx; dy = -dy; }
+    const c = -dy * a[0] + dx * a[1], k = Math.round(Math.atan2(dy, dx) * 2000) + '|' + Math.round(c * 200), g = L[k] = L[k] || {dx, dy, c, iv:[]};
+    const t1 = dx * a[0] + dy * a[1], t2 = dx * b[0] + dy * b[1]; g.iv.push([Math.min(t1, t2), Math.max(t1, t2)]); }));
+  Object.values(L).forEach(({dx, dy, c, iv}) => { const P = t => [r2(dx * t - dy * c), r2(dy * t + dx * c)], m = [], br = [];
+    iv.sort((p, q) => p[0] - q[0]).forEach(i => { const l = m[m.length - 1]; if (l && i[0] <= l[1] + 1e-6) l[1] = Math.max(l[1], i[1]); else m.push(i.slice()); br.push(i[0], i[1]); });
+    polys.forEach(p => p.forEach(q => { if (Math.abs(-dy * q[0] + dx * q[1] - c) < 0.003) br.push(dx * q[0] + dy * q[1]); }));
+    m.forEach(([a, b]) => { const ts = [a, b, ...br.filter(t => t > a + 1e-4 && t < b - 1e-4)].sort((p, q) => p - q), segs = [];
+      for (let i = 1; i < ts.length; i++) { const u = ts[i - 1], v = ts[i]; if (v - u < 1e-4) continue; const mx = dx * (u + v) / 2 - dy * c, my = dy * (u + v) / 2 + dx * c, e = 0.01;
+        const s1 = polys.map(p => pip(mx - dy * e, my + dx * e, p)), s2 = polys.map(p => pip(mx + dy * e, my - dx * e, p));
+        const ty = s1.some((x, j) => x && s2[j]) ? 'r' : s1.some(Boolean) && s2.some(Boolean) ? 't' : 'n', l = segs[segs.length - 1];
+        if (l && l.ty === ty && Math.abs(l.v - u) < 1e-4) l.v = v; else segs.push({u, v, ty}); }
+      segs.forEach(({u, v, ty}) => { if (v - u < 0.02) return; const [x1, y1] = P(u), [x2, y2] = P(v); out.push({x1, y1, x2, y2, ngoai:ty === 'n', ranh:ty === 'r'}); }); });
   });
   return out;
 }
+// Chiếu điểm lên tường: t = vị trí dọc tường, d = khoảng cách tới tường
+function wproj(w, x, y) { const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; return {t:(x - w.x1) * ux + (y - w.y1) * uy, d:Math.abs((y - w.y1) * ux - (x - w.x1) * uy), L, ux, uy}; }
 // Chia đoạn [a,b] theo các khoảng ins: trả về [u, v, nằm trong khoảng?]
 function cut(a, b, ins) { const m = [];
   ins.map(([u, v]) => [Math.max(a, u), Math.min(b, v)]).filter(([u, v]) => v > u + 1e-6).sort((p, q) => p[0] - q[0]).forEach(i => { const l = m[m.length - 1]; if (l && i[0] <= l[1] + 1e-6) l[1] = Math.max(l[1], i[1]); else m.push(i); });
@@ -255,15 +269,17 @@ function autoStair(r) { const v = r.h >= r.w, W = v ? r.w : r.h, Lr = v ? r.h : 
   else { w = r2(Math.min(1.2, W - 0.2)); pts = [[W / 2, Lr - 0.3], [W / 2, 0.3]]; }
   return {id:uid(), w, pts:pts.map(([a, b]) => v ? [r2(r.x + a), r2(r.y + b)] : [r2(r.x + b), r2(r.y + a)])}; }
 // Ký hiệu cửa đi: cánh nét liền, cung hướng mở nét đứt. huong: bit 1 = đảo bản lề, bit 2 = đảo phía mở
-function doorSym(o, hz, px, col) { const r = o.rong, h = o.huong || 0, flip = h & 1, side = h & 2 ? -1 : 1;
-  const P2 = (u, v) => hz ? [o.x + u, o.y + v] : [o.x + v, o.y + u];
+function doorSym(o, ux, uy, px, col) { const r = o.rong, h = o.huong || 0, flip = h & 1, side = h & 2 ? -1 : 1;
+  const P2 = (u, v) => [o.x + u * ux - v * uy, o.y + u * uy + v * ux];
   const leaf = (hu, len, dir) => { const [ax, ay] = P2(hu, 0), [bx, by] = P2(hu, side * len), [cx, cy] = P2(hu + dir * len, 0);
     const sw = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) > 0 ? 1 : 0;
     return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="${1.8 * px}" pointer-events="none"/><path d="M${bx} ${by}A${len} ${len} 0 0 ${sw} ${cx} ${cy}" fill="none" stroke="${col}" stroke-width="${px}" stroke-dasharray="${4 * px} ${3 * px}" pointer-events="none"/>`; };
   return o.loai === 'cua_chinh' ? leaf(-r / 2, r / 2, 1) + leaf(r / 2, r / 2, -1) : flip ? leaf(r / 2, r, -1) : leaf(-r / 2, r, 1); }
-function wallAt(ws, x, y, tol) { let best = -1, d = tol; ws.forEach((w, i) => { const hz = w.y1 === w.y2;
-  const dd = hz ? (x >= w.x1 - 1e-6 && x <= w.x2 + 1e-6 ? Math.abs(y - w.y1) : 1e9) : (y >= w.y1 - 1e-6 && y <= w.y2 + 1e-6 ? Math.abs(x - w.x1) : 1e9);
-  if (dd < d) { d = dd; best = i; } }); return best; }
+function wallAt(ws, x, y, tol) { let best = -1, d = tol; ws.forEach((w, i) => { const q = wproj(w, x, y); if (q.t >= -1e-6 && q.t <= q.L + 1e-6 && q.d < d) { d = q.d; best = i; } }); return best; }
+// Bắt điểm góc phòng: lưới 5 cm, rồi hút vào góc phòng khác / góc lô đất ở gần
+function snapPt(p, self) { let x = r2(Math.round(p.x * 20) / 20), y = r2(Math.round(p.y * 20) / 20), best = COARSE ? 0.35 : 0.25;
+  const cand = [[0, 0], [P.rong, 0], [P.rong, P.sau], [0, P.sau]]; F().rooms.forEach(r => { if (r !== self) cand.push(...rpoly(r)); });
+  cand.forEach(([a, b]) => { const d = Math.hypot(a - p.x, b - p.y); if (d < best) { best = d; x = a; y = b; } }); return [x, y]; }
 
 // ---------- Vẽ mặt bằng (SVG, đơn vị mét) ----------
 const svg = $('svg'); let vb = null;
@@ -279,9 +295,9 @@ function draw() {
   t.push(`<rect x="0" y="0" width="${P.rong}" height="${P.sau}" fill="none" stroke="var(--mut)" stroke-dasharray="${6 * px} ${4 * px}" stroke-width="${px}"/>`);
   t.push(`<text x="${P.rong / 2}" y="${-0.6}" font-size="${12 * px}" text-anchor="middle" fill="var(--mut)">MẶT TIỀN / ĐƯỜNG</text>`);
   fl.rooms.forEach(r => {
-    t.push(`<rect data-r="${r.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${TYPES[r.loai] ? TYPES[r.loai][1] : '#eee'}" stroke="${isSel(r.id) ? 'var(--acc)' : 'none'}" stroke-width="${3 * px}" style="cursor:${tool === 'chon' ? 'move' : 'crosshair'}"/>`);
-    const fs = Math.min(13 * px, r.w / 7, r.h / 3);
-    t.push(`<text x="${r.x + r.w / 2}" y="${r.y + r.h / 2}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="#1d2b33" pointer-events="none">${esc(r.ten)}</text><text x="${r.x + r.w / 2}" y="${r.y + r.h / 2 + fs * 1.2}" font-size="${fs * 0.8}" text-anchor="middle" fill="#4b5a61" pointer-events="none">${(r.w * r.h).toFixed(1)} m²</text>`);
+    t.push(`<polygon data-r="${r.id}" points="${rpoly(r).map(p => p.join(',')).join(' ')}" fill="${TYPES[r.loai] ? TYPES[r.loai][1] : '#eee'}" stroke="${isSel(r.id) ? 'var(--acc)' : 'none'}" stroke-width="${3 * px}" style="cursor:${tool === 'chon' ? 'move' : 'crosshair'}"/>`);
+    const fs = Math.min(13 * px, r.w / 7, r.h / 3), [cx, cy] = rcen(r);
+    t.push(`<text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" font-weight="600" fill="#1d2b33" pointer-events="none">${esc(r.ten)}</text><text x="${cx}" y="${cy + fs * 1.2}" font-size="${fs * 0.8}" text-anchor="middle" fill="#4b5a61" pointer-events="none">${rarea(r).toFixed(1)} m²</text>`);
   });
   fl.stairs.forEach(s => { const on = isSel(s.id); t.push(stairSvg(s, fl.cao, px, on) + `<polyline data-st="${s.id}" points="${s.pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="transparent" stroke-width="${s.w || 1}" stroke-linejoin="round" style="cursor:move"/>`); });
   if (drag && drag.k === 'stair') { const L = Math.hypot(drag.b.x - drag.a.x, drag.b.y - drag.a.y);
@@ -292,10 +308,10 @@ function draw() {
   // Ranh giới khu vực: nét đứt mảnh. Tường thật: chừa lỗ mở đúng bề rộng cửa đi / cửa sổ
   const rw = ws.filter(w => !w.ranh), gaps = rw.map(() => []);
   ws.filter(w => w.ranh).forEach(w => t.push(`<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#7d8a90" stroke-width="${1.2 * px}" stroke-dasharray="${7 * px} ${4 * px}" pointer-events="none"/>`));
-  const opw = fl.ops.map(o => { const i = wallAt(rw, o.x, o.y, 0.05); if (i >= 0) { const w = rw[i], c = w.y1 === w.y2 ? o.x : o.y; gaps[i].push([c - o.rong / 2, c + o.rong / 2]); } return i; });
-  rw.forEach((w, i) => { const hz = w.y1 === w.y2, a = hz ? w.x1 : w.y1, b = hz ? w.x2 : w.y2, e = (w.ngoai ? 0.22 : 0.11) / 2;
-    cut(a, b, gaps[i]).forEach(([u, v, g]) => { if (g) return; const u2 = u - (Math.abs(u - a) < 1e-6 ? e : 0), v2 = v + (Math.abs(v - b) < 1e-6 ? e : 0);
-      t.push(`<line x1="${hz ? u2 : w.x1}" y1="${hz ? w.y1 : u2}" x2="${hz ? v2 : w.x1}" y2="${hz ? w.y1 : v2}" stroke="var(--ink)" stroke-width="${e * 2}" stroke-linecap="butt" pointer-events="none"/>`); }); });
+  const opw = fl.ops.map(o => { const i = wallAt(rw, o.x, o.y, 0.05); if (i >= 0) { const c = wproj(rw[i], o.x, o.y).t; gaps[i].push([c - o.rong / 2, c + o.rong / 2]); } return i; });
+  rw.forEach((w, i) => { const {L, ux, uy} = wproj(w, w.x1, w.y1), e = (w.ngoai ? 0.22 : 0.11) / 2;
+    cut(0, L, gaps[i]).forEach(([u, v, g]) => { if (g) return; const u2 = u - (u < 1e-6 ? e : 0), v2 = v + (Math.abs(v - L) < 1e-6 ? e : 0);
+      t.push(`<line x1="${w.x1 + ux * u2}" y1="${w.y1 + uy * u2}" x2="${w.x1 + ux * v2}" y2="${w.y1 + uy * v2}" stroke="var(--ink)" stroke-width="${e * 2}" stroke-linecap="butt" pointer-events="none"/>`); }); });
   fl.lines.forEach(l => { const on = isSel(l.id), L = Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
     t.push(`<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${on ? 'var(--acc)' : '#b03a2e'}" stroke-width="${(on ? 2.5 : 1.6) * px}" stroke-linecap="round" pointer-events="none"/><line data-l="${l.id}" x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="transparent" stroke-width="${(COARSE ? 22 : 10) * px}" style="cursor:move"/>`);
     if (on && !ms.size) { const hs = (COARSE ? 18 : 8) * px; [[l.x1, l.y1, 0], [l.x2, l.y2, 1]].forEach(([x, y, i]) => t.push(`<circle data-le="${l.id},${i}" cx="${x}" cy="${y}" r="${hs / 2}" fill="#fff" stroke="var(--acc)" stroke-width="${1.5 * px}" style="cursor:pointer"/>`));
@@ -304,17 +320,23 @@ function draw() {
     t.push(`<text data-n="${n.id}" x="${n.x}" y="${n.y}" font-size="${n.s}" font-weight="600" fill="${on ? 'var(--acc)' : '#1d4f8a'}" stroke="var(--paper)" stroke-width="${n.s * 0.18}" paint-order="stroke" style="cursor:move;user-select:none">${esc(n.text)}</text>`);
     if (on) t.push(`<line x1="${n.x}" y1="${n.y + n.s * 0.15}" x2="${n.x + noteW(n)}" y2="${n.y + n.s * 0.15}" stroke="var(--acc)" stroke-width="${1.5 * px}" pointer-events="none"/>`); });
   if (drag && drag.k === 'line') { const l = drag; t.push(`<line x1="${l.a.x}" y1="${l.a.y}" x2="${l.b.x}" y2="${l.b.y}" stroke="var(--acc)" stroke-width="${2 * px}" stroke-dasharray="${4 * px}"/><text x="${l.b.x + 6 * px}" y="${l.b.y - 6 * px}" font-size="${12 * px}" fill="var(--acc)">${Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y).toFixed(2)} m</text>`); }
-  fl.ops.forEach((o, k) => { const w = rw[opw[k]], hz = !w || w.y1 === w.y2, on = isSel(o.id);
-    if (o.loai !== 'cua_so') t.push(doorSym(o, hz, px, on ? 'var(--acc)' : '#33434b'));
-    t.push(`<rect data-o="${o.id}" x="${hz ? o.x - o.rong / 2 : o.x - 0.15}" y="${hz ? o.y - 0.15 : o.y - o.rong / 2}" width="${hz ? o.rong : 0.3}" height="${hz ? 0.3 : o.rong}" fill="${on ? 'rgba(47,111,94,.18)' : 'transparent'}" stroke="${on ? 'var(--acc)' : 'none'}" stroke-width="${2 * px}" style="cursor:pointer"/>`); });
+  fl.ops.forEach((o, k) => { const w = rw[opw[k]], q = w ? wproj(w, o.x, o.y) : {ux:1, uy:0}, ux = q.ux, uy = q.uy, on = isSel(o.id), a = o.rong / 2, b = 0.15;
+    if (o.loai !== 'cua_so') t.push(doorSym(o, ux, uy, px, on ? 'var(--acc)' : '#33434b'));
+    const pts = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => `${o.x + u * ux - v * uy},${o.y + u * uy + v * ux}`).join(' ');
+    t.push(`<polygon data-o="${o.id}" points="${pts}" fill="${on ? 'rgba(47,111,94,.18)' : w ? 'transparent' : 'rgba(181,69,45,.15)'}" stroke="${on ? 'var(--acc)' : w ? 'none' : '#b5452d'}" stroke-dasharray="${w ? '' : 3 * px}" stroke-width="${(w ? 2 : 1.2) * px}" style="cursor:pointer"><title>${w ? '' : 'Cửa không còn nằm trên tường – kéo lại hoặc xóa'}</title></polygon>`); });
   const st = ms.size || tool !== 'chon' ? null : fl.stairs.find(q => q.id === sel);
   if (st) { const hs = (COARSE ? 18 : 8) * px;
     st.pts.forEach(([x, y], i) => { if (i) { const [a, b] = st.pts[i - 1]; t.push(`<g data-sm="${st.id},${i}" style="cursor:copy"><circle data-sm="${st.id},${i}" cx="${(a + x) / 2}" cy="${(b + y) / 2}" r="${hs / 2.4}" fill="var(--acc)"/><path d="M${(a + x) / 2 - hs / 4} ${(b + y) / 2}h${hs / 2}M${(a + x) / 2} ${(b + y) / 2 - hs / 4}v${hs / 2}" stroke="#fff" stroke-width="${1.5 * px}" pointer-events="none"/></g>`); } });
     st.pts.forEach(([x, y], i) => t.push(`<circle data-sv="${st.id},${i}" cx="${x}" cy="${y}" r="${hs / 2}" fill="#fff" stroke="var(--acc)" stroke-width="${1.5 * px}" style="cursor:pointer"/>`)); }
   const r = ms.size ? null : fl.rooms.find(q => q.id === sel);
-  if (r && tool === 'chon') { const hs = (COARSE ? 18 : 8) * px; [[0,0],[.5,0],[1,0],[0,.5],[1,.5],[0,1],[.5,1],[1,1]].forEach(([a, b]) =>
-    t.push(`<rect data-h="${a},${b}" x="${r.x + a * r.w - hs / 2}" y="${r.y + b * r.h - hs / 2}" width="${hs}" height="${hs}" fill="#fff" stroke="var(--acc)" stroke-width="${1.5 * px}" style="cursor:pointer"/>`));
-    t.push(`<text x="${r.x + r.w / 2}" y="${r.y - 4 * px}" font-size="${11 * px}" text-anchor="middle" fill="var(--acc)">${r.w.toFixed(2)} m</text><text x="${r.x - 4 * px}" y="${r.y + r.h / 2}" font-size="${11 * px}" text-anchor="end" fill="var(--acc)">${r.h.toFixed(2)} m</text>`); }
+  // Phòng đang chọn: chấm tròn ở góc = kéo góc tự do (đất méo); ô vuông giữa cạnh = co giãn (phòng chữ nhật); dấu + = thêm góc (phòng đa giác)
+  if (r && tool === 'chon') { const hs = (COARSE ? 18 : 8) * px, pg = rpoly(r), n = pg.length;
+    if (!r.pts) [[.5,0],[0,.5],[1,.5],[.5,1]].forEach(([a, b]) =>
+      t.push(`<rect data-h="${a},${b}" x="${r.x + a * r.w - hs / 2}" y="${r.y + b * r.h - hs / 2}" width="${hs}" height="${hs}" fill="#fff" stroke="var(--acc)" stroke-width="${1.5 * px}" style="cursor:pointer"/>`));
+    pg.forEach(([x, y], i) => { const [x2, y2] = pg[(i + 1) % n], mx = (x + x2) / 2, my = (y + y2) / 2, L = Math.hypot(x2 - x, y2 - y), ox = (y2 - y) / (L || 1), oy = -(x2 - x) / (L || 1), s = sarea(pg) > 0 ? -1 : 1;
+      t.push(`<text x="${mx + s * ox * 14 * px}" y="${my + s * oy * 14 * px + 4 * px}" font-size="${11 * px}" text-anchor="middle" fill="var(--acc)" stroke="var(--paper)" stroke-width="${3 * px}" paint-order="stroke" pointer-events="none">${L.toFixed(2)} m</text>`);
+      if (r.pts) t.push(`<g style="cursor:copy"><circle data-rm="${i + 1}" cx="${mx + (x2 - x) / (L || 1) * hs}" cy="${my + (y2 - y) / (L || 1) * hs}" r="${hs / 2.4}" fill="var(--acc)"/><path d="M${mx + (x2 - x) / (L || 1) * hs - hs / 4} ${my + (y2 - y) / (L || 1) * hs}h${hs / 2}M${mx + (x2 - x) / (L || 1) * hs} ${my + (y2 - y) / (L || 1) * hs - hs / 4}v${hs / 2}" stroke="#fff" stroke-width="${1.5 * px}" pointer-events="none"/></g>`); });
+    pg.forEach(([x, y], i) => t.push(`<circle data-rv="${i}" cx="${x}" cy="${y}" r="${hs / 2}" fill="#fff" stroke="var(--acc)" stroke-width="${1.5 * px}" style="cursor:pointer"/>`)); }
   if (drag && drag.k === 'box') { const a = drag.p, b = drag.q, cross = b.x < a.x;
     t.push(`<rect x="${Math.min(a.x, b.x)}" y="${Math.min(a.y, b.y)}" width="${Math.abs(b.x - a.x)}" height="${Math.abs(b.y - a.y)}" fill="${cross ? 'rgba(47,111,94,.08)' : 'rgba(59,142,196,.08)'}" stroke="${cross ? 'var(--acc)' : '#3b8ec4'}" stroke-width="${1.5 * px}" ${cross ? `stroke-dasharray="${5 * px} ${3 * px}"` : ''}/>`); }
   if (tool === 'copy' && cp && cp.base) { const b = cp.base, c = cp.cur || b, dx = c.x - b.x, dy = c.y - b.y;
@@ -342,6 +364,10 @@ svg.addEventListener('pointerdown', e => {
   if (tool === 'line' && e.button === 0) { const a = {x:Math.round(p.x * 20) / 20, y:Math.round(p.y * 20) / 20}; drag = {k:'line', a, b:{...a}}; return; }
   if (tool === 'thang' && e.button === 0) { const a = {x:Math.round(p.x * 20) / 20, y:Math.round(p.y * 20) / 20}; drag = {k:'stair', a, b:{...a}}; return; }
   if (el.dataset.le && e.button === 0) { const [id, i] = el.dataset.le.split(','), l = fl.lines.find(q => q.id === id); commit(); drag = {k:'lend', l, i:+i, o:{...l}}; return; }
+  if ((el.dataset.rv || el.dataset.rm) && e.button === 0) { const r = fl.rooms.find(q => q.id === sel); if (!r) return; commit(); const orig = JSON.parse(JSON.stringify(r));
+    if (!r.pts) r.pts = rpoly(r).map(q => q.slice()); let i = +(el.dataset.rv || el.dataset.rm);
+    if (el.dataset.rm) { const a = r.pts[i - 1], b = r.pts[i % r.pts.length]; r.pts.splice(i, 0, [r2((a[0] + b[0]) / 2), r2((a[1] + b[1]) / 2)]); }
+    drag = {k:'rv', r, i, orig}; draw(); return; }
   if ((el.dataset.sv || el.dataset.sm) && e.button === 0) { const [id, j] = (el.dataset.sv || el.dataset.sm).split(','), s = fl.stairs.find(q => q.id === id); let i = +j; commit(); const o = s.pts.map(q => q.slice());
     if (el.dataset.sm) { const [a, b] = s.pts[i - 1], [c, d] = s.pts[i]; s.pts.splice(i, 0, [r2((a + c) / 2), r2((b + d) / 2)]); }
     drag = {k:'sv', s, i, o}; draw(); return; }
@@ -367,7 +393,7 @@ svg.addEventListener('pointerdown', e => {
     if (el.dataset.o) { sel = el.dataset.o; draw(); return; }
     // Phòng đang chọn: kéo để dời. Phòng chưa chọn: chạm = chọn, kéo = quét chọn
     if (el.dataset.r && sel !== el.dataset.r) { drag = {k:'rbox', rid:el.dataset.r, p, sx:e.clientX, sy:e.clientY}; return; }
-    if (el.dataset.r) { sel = el.dataset.r; const r = fl.rooms.find(q => q.id === sel); commit(); drag = {k:'move', r, p, o:{x:r.x, y:r.y}}; draw(); return; }
+    if (el.dataset.r) { sel = el.dataset.r; const r = fl.rooms.find(q => q.id === sel); commit(); drag = {k:'move', r, p, o:{x:r.x, y:r.y, pts:r.pts ? r.pts.map(q => q.slice()) : null}}; draw(); return; }
   }
   if (tool === 'phong') { drag = {k:'new', p:{x:snap(p.x), y:snap(p.y)}, rect:{x:snap(p.x), y:snap(p.y), w:0, h:0}}; return; }
   if (tool === 'cua_di' || tool === 'cua_so') place(p);
@@ -390,8 +416,8 @@ function place(p) { const fl = F();
   if (tool === 'note') { commit(); const n = {id:uid(), x:r2(Math.round(p.x * 20) / 20), y:r2(Math.round(p.y * 20) / 20), text:'', s:0.32}; fl.notes.push(n); sel = n.id; ms.clear(); draw(); editNote(n, true); return; }
   if (tool === 'noithat') { commit(); const f = N(fkey, r2(Math.round(p.x * 20) / 20), r2(Math.round(p.y * 20) / 20), 0); fl.furn.push(f); sel = f.id; ms.clear(); draw(); save(); return; }
   const ws = RW(fl), i = wallAt(ws, p.x, p.y, COARSE ? 0.6 : 0.4); if (i < 0) { toast('Bấm gần một bức tường để đặt cửa'); return; }
-  const w = ws[i], hz = w.y1 === w.y2, rong = tool === 'cua_so' ? 1.4 : 0.9;
-  const x = hz ? Math.min(Math.max(snap(p.x), w.x1 + rong / 2), w.x2 - rong / 2) : w.x1, y = hz ? w.y1 : Math.min(Math.max(snap(p.y), w.y1 + rong / 2), w.y2 - rong / 2);
+  const w = ws[i], q = wproj(w, p.x, p.y), rong = Math.min(tool === 'cua_so' ? 1.4 : 0.9, r2(q.L - 0.1)), tt = Math.min(Math.max(snap(q.t), rong / 2), q.L - rong / 2);
+  const x = w.x1 + q.ux * tt, y = w.y1 + q.uy * tt;
   commit(); const o = {id:uid(), loai:tool, x:r2(x), y:r2(y), rong, cao_bau:0.9}; fl.ops.push(o); sel = o.id; ms.clear(); draw(); save();
 }
 // Ngón thứ 2 chạm vào: trả các món đang kéo về chỗ cũ rồi chuyển sang chụm zoom
@@ -399,6 +425,8 @@ function cancelDrag() { if (!drag) return; const d = drag;
   if (d.k === 'gmove') d.items.forEach(m => Object.assign(m.it, m.o));
   if (d.k === 'lend') Object.assign(d.l, d.o);
   if (d.k === 'sv') d.s.pts = d.o;
+  if (d.k === 'rv') { delete d.r.pts; Object.assign(d.r, d.orig); undo.pop(); }
+  if (d.k === 'move' && d.o.pts) d.r.pts = d.o.pts;
   if (d.k === 'sv') undo.pop();
   if (d.k === 'move' || d.k === 'fmove') { const it = d.r || d.f; it.x = d.o.x; it.y = d.o.y; }
   if (d.k === 'size') Object.assign(d.r, d.o);
@@ -409,20 +437,22 @@ svg.addEventListener('pointermove', e => {
   if (pinch && tp.size >= 2) { const [a, b] = [...tp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = pinch.d / d;
     const rc = svg.getBoundingClientRect(), w = pinch.vb[2] * k, h = pinch.vb[3] * k, s = Math.max(w / rc.width, h / rc.height);
     vb = [pinch.m0.x - (m[0] - rc.left - (rc.width - w / s) / 2) * s, pinch.m0.y - (m[1] - rc.top - (rc.height - h / s) / 2) * s, w, h]; draw(); return; }
-  if (!drag && tool === 'copy' && cp && cp.base) { const q = pt(e); cp.cur = {x:r2(Math.round(q.x * 20) / 20), y:r2(Math.round(q.y * 20) / 20)}; draw(); return; }
+  if (!drag && tool === 'copy' && cp && cp.base) { const [sx, sy] = snapPt(pt(e), null); cp.cur = {x:sx, y:sy}; draw(); return; }
   if (!drag) return; const p = pt(e);
   if (drag.k === 'tap') return;
   if (drag.k === 'rbox') { if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return; sel = null; ms.clear(); drag = {k:'box', p:drag.p, q:p}; }
   if (drag.k === 'pan') { const k = vb[2] / $('cv').clientWidth; vb[0] = drag.vb[0] - (e.clientX - drag.sx) * k; vb[1] = drag.vb[1] - (e.clientY - drag.sy) * k; draw(); return; }
   if (drag.k === 'box') drag.q = p;
   if (drag.k === 'gmove') { const dx = snap(p.x - drag.p.x), dy = snap(p.y - drag.p.y); if (dx || dy) drag.moved = true;
-    drag.items.forEach(({it, o}) => { if (o.pts) it.pts = o.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); else if ('x1' in o) { it.x1 = r2(o.x1 + dx); it.y1 = r2(o.y1 + dy); it.x2 = r2(o.x2 + dx); it.y2 = r2(o.y2 + dy); } else { it.x = r2(o.x + dx); it.y = r2(o.y + dy); } }); }
+    drag.items.forEach(({it, o}) => { if (o.pts) { it.pts = o.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); syncRoom(it); } else if ('x1' in o) { it.x1 = r2(o.x1 + dx); it.y1 = r2(o.y1 + dy); it.x2 = r2(o.x2 + dx); it.y2 = r2(o.y2 + dy); } else { it.x = r2(o.x + dx); it.y = r2(o.y + dy); } }); }
   if (drag.k === 'line' || drag.k === 'stair') drag.b = lineEnd(drag.a, p);
   if (drag.k === 'sv') { const s = drag.s, i = drag.i, nb = s.pts[i ? i - 1 : 1], b = lineEnd({x:nb[0], y:nb[1]}, p); s.pts[i] = [b.x, b.y]; }
   if (drag.k === 'lend') { const l = drag.l, o = drag.o, a = drag.i ? {x:o.x1, y:o.y1} : {x:o.x2, y:o.y2}, b = lineEnd(a, p);
     if (drag.i) { l.x2 = b.x; l.y2 = b.y; } else { l.x1 = b.x; l.y1 = b.y; } }
   if (drag.k === 'fmove') { const f = drag.f; f.x = r2(Math.round((drag.o.x + p.x - drag.p.x) * 20) / 20); f.y = r2(Math.round((drag.o.y + p.y - drag.p.y) * 20) / 20); }
-  if (drag.k === 'move') { const r = drag.r; r.x = r2(snap(drag.o.x + p.x - drag.p.x)); r.y = r2(snap(drag.o.y + p.y - drag.p.y)); }
+  if (drag.k === 'move') { const r = drag.r; r.x = r2(snap(drag.o.x + p.x - drag.p.x)); r.y = r2(snap(drag.o.y + p.y - drag.p.y));
+    if (drag.o.pts) { const dx = r.x - drag.o.x, dy = r.y - drag.o.y; r.pts = drag.o.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); syncRoom(r); } }
+  if (drag.k === 'rv') { drag.r.pts[drag.i] = snapPt(p, drag.r); syncRoom(drag.r); }
   if (drag.k === 'size') { const r = drag.r, o = drag.o, [a, b] = drag.h, sx = snap(p.x), sy = snap(p.y);
     if (a === 0) { r.x = Math.min(sx, o.x + o.w - 0.5); r.w = r2(o.x + o.w - r.x); } if (a === 1) r.w = r2(Math.max(0.5, sx - o.x));
     if (b === 0) { r.y = Math.min(sy, o.y + o.h - 0.5); r.h = r2(o.y + o.h - r.y); } if (b === 1) r.h = r2(Math.max(0.5, sy - o.y)); }
@@ -450,11 +480,11 @@ function objBoxes(fl) {
 // ---------- Sao chép (C): bấm điểm gốc → bấm điểm đặt, bấm tiếp để sao thêm, Esc để thôi ----------
 let cp = null;
 function startCopy() { const ids = selIds(); if (!ids.size) { toast('Chọn đối tượng cần sao chép trước, rồi bấm C'); return; } cp = {ids, base:null, cur:null}; setTool('copy'); }
-function copyClick(p) { const q = {x:r2(Math.round(p.x * 20) / 20), y:r2(Math.round(p.y * 20) / 20)};
+function copyClick(p) { const [sx, sy] = snapPt(p, null), q = {x:sx, y:sy};
   if (!cp.base) { cp.base = q; cp.cur = q; $('hint').textContent = 'Bấm điểm đặt bản sao · bấm tiếp để sao thêm · Esc để thôi'; draw(); return; }
   const dx = r2(q.x - cp.base.x), dy = r2(q.y - cp.base.y); if (!dx && !dy) return; const fl = F(); commit();
   const mv = it => { const c = JSON.parse(JSON.stringify(it)); c.id = uid();
-    if (c.pts) c.pts = c.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); else if ('x1' in c) { c.x1 = r2(c.x1 + dx); c.y1 = r2(c.y1 + dy); c.x2 = r2(c.x2 + dx); c.y2 = r2(c.y2 + dy); } else { c.x = r2(c.x + dx); c.y = r2(c.y + dy); } return c; };
+    if (c.pts) { c.pts = c.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]); syncRoom(c); } else if ('x1' in c) { c.x1 = r2(c.x1 + dx); c.y1 = r2(c.y1 + dy); c.x2 = r2(c.x2 + dx); c.y2 = r2(c.y2 + dy); } else { c.x = r2(c.x + dx); c.y = r2(c.y + dy); } return c; };
   ['rooms', 'furn', 'ops', 'lines', 'notes', 'stairs'].forEach(k => fl[k].filter(it => cp.ids.has(it.id)).forEach(it => fl[k].push(mv(it))));
   toast('Đã sao chép ' + cp.ids.size + ' đối tượng'); draw(); save(); }
 function endTouch(e) { tp.delete(e.pointerId); if (pinch) { if (tp.size < 2) { pinch = null; drag = null; } return true; } return false; }
@@ -479,7 +509,9 @@ svg.addEventListener('wheel', e => { e.preventDefault(); const p = pt(e), k = e.
 function del() { const fl = F(), s = selIds(); if (!s.size) return; commit(); fl.rooms = fl.rooms.filter(r => !s.has(r.id)); fl.ops = fl.ops.filter(o => !s.has(o.id)); fl.furn = fl.furn.filter(o => !s.has(o.id)); fl.lines = fl.lines.filter(o => !s.has(o.id)); fl.notes = fl.notes.filter(o => !s.has(o.id)); fl.stairs = fl.stairs.filter(o => !s.has(o.id)); sel = null; ms.clear(); draw(); save(); }
 function rot() { const s = selIds(), fs = F().furn.filter(q => s.has(q.id)), os = F().ops.filter(q => s.has(q.id) && q.loai !== 'cua_so'); if (!fs.length && !os.length) return; commit();
   fs.forEach(f => f.rot = ((f.rot || 0) + 90) % 360); os.forEach(o => o.huong = ((o.huong || 0) + 1) % 4); draw(); save(); }
-svg.addEventListener('dblclick', e => { const v = e.target.dataset.sv; if (!v) return; const [id, i] = v.split(','), s = F().stairs.find(q => q.id === id);
+svg.addEventListener('dblclick', e => { const rv = e.target.dataset.rv, r = rv !== undefined && F().rooms.find(q => q.id === sel);
+  if (r && r.pts && r.pts.length > 3) { commit(); r.pts.splice(+rv, 1); syncRoom(r); draw(); save(); return; }
+  const v = e.target.dataset.sv; if (!v) return; const [id, i] = v.split(','), s = F().stairs.find(q => q.id === id);
   if (s && s.pts.length > 2) { commit(); s.pts.splice(+i, 1); draw(); save(); } });
 function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(P)); P = JSON.parse(undo.pop()); sel = null; ms.clear(); load(); }
 // Mở bản đã lưu trước khi có nội thất: thêm nội thất mẫu nếu chưa có món nào
@@ -561,11 +593,11 @@ $('furn').addEventListener('click', e => { const b = e.target.closest('button[da
 
 // ---------- Bảng bên ----------
 function panels() {
-  const fl = F(), area = fl.rooms.reduce((a, r) => a + (r.loai === 'gieng_troi' || r.loai === 'san' ? 0 : r.w * r.h), 0);
+  const fl = F(), area = fl.rooms.reduce((a, r) => a + (r.loai === 'gieng_troi' || r.loai === 'san' ? 0 : rarea(r)), 0);
   const [x0, y0, x1, y1] = bbox(P.floors[0].rooms), xd = (x1 - x0) * (y1 - y0), lot = P.rong * P.sau;
-  let tong = 0, cao = 0, n = 0; P.floors.forEach(f => { const a = f.rooms.reduce((s, r) => s + (r.loai === 'gieng_troi' || r.loai === 'san' ? 0 : r.w * r.h), 0); tong += a * f.so; cao += f.cao * f.so; n += f.so; });
+  let tong = 0, cao = 0, n = 0; P.floors.forEach(f => { const a = f.rooms.reduce((s, r) => s + (r.loai === 'gieng_troi' || r.loai === 'san' ? 0 : rarea(r)), 0); tong += a * f.so; cao += f.cao * f.so; n += f.so; });
   $('stats').innerHTML = `<span><b>${esc(fl.ten)}</b></span><span>Sàn tầng <b>${area.toFixed(1)}</b> m²</span><span>Tổng sàn <b>${tong.toFixed(1)}</b> m²</span><span><b>${n}</b> tầng · cao <b>${cao.toFixed(2)}</b> m</span>`;
-  $('area').innerHTML = fl.rooms.map(r => `<tr><td>${esc(r.ten)}</td><td>${(r.w * r.h).toFixed(1)} m²</td></tr>`).join('') + `<tr><td><b>Cộng (trừ giếng trời, sân)</b></td><td><b>${area.toFixed(1)} m²</b></td></tr>`;
+  $('area').innerHTML = fl.rooms.map(r => `<tr><td>${esc(r.ten)}</td><td>${rarea(r).toFixed(1)} m²</td></tr>`).join('') + `<tr><td><b>Cộng (trừ giếng trời, sân)</b></td><td><b>${area.toFixed(1)} m²</b></td></tr>`;
   $('kpi').innerHTML = `<tr><td>Diện tích lô</td><td>${lot.toFixed(1)} m²</td></tr><tr><td>Diện tích xây dựng</td><td>${xd.toFixed(1)} m²</td></tr><tr><td>Mật độ xây dựng</td><td>${(xd / lot * 100).toFixed(1)} %</td></tr><tr><td>Hệ số sử dụng đất</td><td>${(tong / lot).toFixed(2)} lần</td></tr>`;
   $('stack').innerHTML = P.floors.map((f, i) => `<div class="fl ${i === P.cur ? 'on' : ''}" data-i="${i}"><span>${esc(f.ten)}</span><small>${f.so} × ${f.cao.toFixed(2)} m</small></div>`).join('');
   $('fso').value = fl.so; $('fcao').value = fl.cao; $('ften').value = fl.ten;
@@ -584,12 +616,15 @@ function panels() {
     <label>Góc xoay</label><select data-k="rot">${[0, 90, 180, 270].map(a => `<option value="${a}" ${a === (fu.rot || 0) ? 'selected' : ''}>${a}°</option>`).join('')}</select><p class="note">Kéo để di chuyển · phím R xoay 90° · Delete để xóa.</p>`;
   else if (r) $('prop').innerHTML = `<label>Tên</label><input data-k="ten" value="${esc(r.ten)}"><label>Loại</label><select data-k="loai">${Object.keys(TYPES).map(k => `<option value="${k}" ${k === r.loai ? 'selected' : ''}>${TYPES[k][0]}</option>`).join('')}</select>
     <div class="g2"><div><label>X (m)</label><input data-k="x" type="number" step="0.1" value="${r.x}"></div><div><label>Y (m)</label><input data-k="y" type="number" step="0.1" value="${r.y}"></div>
-    <div><label>Rộng (m)</label><input data-k="w" type="number" step="0.1" value="${r.w}"></div><div><label>Sâu (m)</label><input data-k="h" type="number" step="0.1" value="${r.h}"></div></div>`;
+    <div><label>Rộng (m)</label><input data-k="w" type="number" step="0.1" value="${r.w}"></div><div><label>Sâu (m)</label><input data-k="h" type="number" step="0.1" value="${r.h}"></div></div>`
+    .replace(/<div class="g2">[\s\S]*$/, r.pts ? `<p>Phòng đa giác ${r.pts.length} góc · ${rarea(r).toFixed(2)} m²</p><button data-act="rect">Đưa về chữ nhật</button><p class="note">Kéo chấm tròn để chỉnh góc (tự hút vào góc phòng bên cạnh) · kéo dấu + để thêm góc · bấm đúp chấm tròn để bỏ góc.</p>` : '$&<p class="note">Kéo chấm tròn ở góc để chỉnh góc tự do khi đất méo · kéo ô vuông giữa cạnh để co giãn.</p>');
   else if (o) $('prop').innerHTML = `<label>Loại</label><select data-k="loai"><option value="cua_di" ${o.loai === 'cua_di' ? 'selected' : ''}>Cửa đi</option><option value="cua_chinh" ${o.loai === 'cua_chinh' ? 'selected' : ''}>Cửa chính</option><option value="cua_so" ${o.loai === 'cua_so' ? 'selected' : ''}>Cửa sổ</option></select>
     <div class="g2"><div><label>Rộng (m)</label><input data-k="rong" type="number" step="0.1" value="${o.rong}"></div><div><label>Cao bậu (m)</label><input data-k="cao_bau" type="number" step="0.1" value="${o.cao_bau}"></div></div>${o.loai === 'cua_so' ? '' : '<div class="g2"><button data-act="lat">Đảo bản lề</button><button data-act="phia">Đảo phía mở</button></div><p class="note">Phím R: xoay vòng 4 hướng mở.</p>'}`;
   else $('prop').innerHTML = '<p class="note">Bấm vào một phòng hoặc cửa để sửa. Kéo thân phòng để di chuyển, kéo các ô vuông ở góc/cạnh để co giãn.</p>';
 }
-$('prop').addEventListener('click', e => { const a = e.target.dataset.act, o = a && F().ops.find(q => q.id === sel); if (!o) return; commit(); o.huong = (o.huong || 0) ^ (a === 'lat' ? 1 : 2); draw(); save(); });
+$('prop').addEventListener('click', e => { const a = e.target.dataset.act, rr = a === 'rect' && F().rooms.find(q => q.id === sel);
+  if (rr) { commit(); delete rr.pts; draw(); save(); return; }
+  const o = a && F().ops.find(q => q.id === sel); if (!o) return; commit(); o.huong = (o.huong || 0) ^ (a === 'lat' ? 1 : 2); draw(); save(); });
 $('prop').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; const fl = F(), it = fl.rooms.find(q => q.id === sel) || fl.ops.find(q => q.id === sel) || fl.furn.find(q => q.id === sel) || fl.lines.find(q => q.id === sel) || fl.notes.find(q => q.id === sel) || fl.stairs.find(q => q.id === sel); if (!it) return;
   commit(); const v = e.target.value; it[k] = e.target.type === 'number' || k === 'rot' || k === 's' ? r2(parseFloat(v) || 0) : v;
   if (k === 'loai' && it.w && TYPES[v] && Object.values(TYPES).some(t => t[0] === it.ten)) it.ten = TYPES[v][0]; draw(); save(); });
@@ -614,7 +649,7 @@ function exportModel() {
       tang.push({ten:'Tầng ' + k, cao_do:r2(z), cao_tang:f.cao, san:{x0, y0, x1, y1}, tuong:ws, ranh_gioi:all.filter(w => w.ranh).map(w => ({x1:w.x1, y1:w.y1, x2:w.x2, y2:w.y2})),
         thang:f.stairs.map(st => ({duong_huong:st.pts, rong:st.w || 1, so_bac:n, cao_co:Math.round(f.cao / n * 1000) / 1000, mat_bac:Math.round(plen(st.pts) / n * 1000) / 1000})),
         lo_mo:f.ops.map(o => ({loai:o.loai, x:o.x, y:o.y, rong:o.rong, cao_bau:o.cao_bau, huong_mo:o.huong || 0, tuong_index:wallAt(ws, o.x, o.y, 0.05)})).filter(o => o.tuong_index >= 0),
-        phong:f.rooms.map(r => ({ten:r.ten, cx:r2(r.x + r.w / 2), cy:r2(r.y + r.h / 2)})),
+        phong:f.rooms.map(r => { const [cx, cy] = rcen(r); return {ten:r.ten, cx:r2(cx), cy:r2(cy), dien_tich:r2(rarea(r)), duong_bien:rpoly(r).map(q => [r2(q[0]), r2(q[1])])}; }),
         duong:f.lines.map(l => ({x1:l.x1, y1:l.y1, x2:l.x2, y2:l.y2})), ghi_chu:f.notes.map(n => ({x:n.x, y:n.y, noi_dung:n.text, co_chu:n.s})),
         noi_that:f.furn.map(u => ({loai:u.k, ten:FURN[u.k] ? FURN[u.k][0] : u.k, x:u.x, y:u.y, rong:FURN[u.k] ? FURN[u.k][1] : 0, sau:FURN[u.k] ? FURN[u.k][2] : 0, goc:u.rot || 0}))});
       z += f.cao; } });
@@ -635,17 +670,23 @@ $('bxuat').onclick = async () => {
 const V = {yaw:-0.7, pitch:0.5, dist:1, px:0, py:0, faces:[], c:[0, 0, 0], R:10};
 function box(a, b, col) { const [x1, y1, z1] = a, [x2, y2, z2] = b, p = [[x1,y1,z1],[x2,y1,z1],[x2,y2,z1],[x1,y2,z1],[x1,y1,z2],[x2,y1,z2],[x2,y2,z2],[x1,y2,z2]];
   [[0,1,2,3,[0,0,-1]],[4,5,6,7,[0,0,1]],[0,1,5,4,[0,-1,0]],[1,2,6,5,[1,0,0]],[2,3,7,6,[0,1,0]],[3,0,4,7,[-1,0,0]]].forEach(f => V.faces.push({p:[p[f[0]],p[f[1]],p[f[2]],p[f[3]]], n:f[4], c:col})); }
+// Khối lăng trụ đứng từ đa giác mặt bằng bất kỳ
+function prism(p, z1, z2, col) { const s = sarea(p) > 0 ? 1 : -1, n = p.length, B = p.map(q => [q[0], q[1], z1]), T = p.map(q => [q[0], q[1], z2]);
+  V.faces.push({p:B, n:[0, 0, -1], c:col}, {p:T, n:[0, 0, 1], c:col});
+  p.forEach((a, i) => { const b = p[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; V.faces.push({p:[B[i], B[(i + 1) % n], T[(i + 1) % n], T[i]], n:[s * dy / l, -s * dx / l, 0], c:col}); }); }
+// Đoạn dọc tường từ t1 tới t2, dày 2e → đa giác 4 đỉnh
+function wquad(w, t1, t2, e) { const {ux, uy} = wproj(w, w.x1, w.y1), P2 = (t, v) => [w.x1 + ux * t - uy * v, w.y1 + uy * t + ux * v]; return [P2(t1, -e), P2(t2, -e), P2(t2, e), P2(t1, e)]; }
 function build3() {
   V.faces = []; let z = 0; const t = 0.1;
   P.floors.forEach(f => { const ws = RW(f), n = stepN(f.cao), hb = f.cao / n; for (let s = 0; s < f.so; s++) {
     f.stairs.forEach(st => { const L = plen(st.pts), w = st.w || 1; for (let i = 0; i < n; i++) { const [xa, ya, ux, uy] = pAt(st.pts, L * (i + 0.02) / n), [xb, yb] = pAt(st.pts, L * (i + 0.98) / n);
       if (Math.abs(ux) > 0.01 && Math.abs(uy) > 0.01) continue; const hx = Math.abs(uy) * w / 2, hy = Math.abs(ux) * w / 2;
       box([Math.min(xa, xb) - hx, Math.min(ya, yb) - hy, z + 0.12 + i * hb], [Math.max(xa, xb) + hx, Math.max(ya, yb) + hy, z + 0.12 + (i + 1) * hb], '#c9c2b4'); } });
-    f.rooms.forEach(r => { if (r.loai !== 'gieng_troi' || z === 0) box([r.x, r.y, z], [r.x + r.w, r.y + r.h, z + 0.12], TYPES[r.loai] ? TYPES[r.loai][1] : '#eee'); });
-    ws.forEach(w => { const d = (w.ngoai ? 0.22 : 0.11) / 2; box([Math.min(w.x1, w.x2) - (w.y1 === w.y2 ? 0 : d), Math.min(w.y1, w.y2) - (w.y1 === w.y2 ? d : 0), z], [Math.max(w.x1, w.x2) + (w.y1 === w.y2 ? 0 : d), Math.max(w.y1, w.y2) + (w.y1 === w.y2 ? d : 0), z + f.cao], w.ngoai ? '#ddd6c6' : '#f1eee6'); });
-    f.ops.forEach(o => { const i = wallAt(ws, o.x, o.y, 0.05); if (i < 0) return; const w = ws[i], hz = w.y1 === w.y2, e = (w.ngoai ? 0.13 : 0.08), win = o.loai === 'cua_so';
+    f.rooms.forEach(r => { if (r.loai !== 'gieng_troi' || z === 0) prism(rpoly(r), z, z + 0.12, TYPES[r.loai] ? TYPES[r.loai][1] : '#eee'); });
+    ws.forEach(w => { const d = (w.ngoai ? 0.22 : 0.11) / 2, L = wproj(w, w.x1, w.y1).L; prism(wquad(w, -d, L + d, d), z, z + f.cao, w.ngoai ? '#ddd6c6' : '#f1eee6'); });
+    f.ops.forEach(o => { const i = wallAt(ws, o.x, o.y, 0.05); if (i < 0) return; const w = ws[i], t0 = wproj(w, o.x, o.y).t, e = (w.ngoai ? 0.13 : 0.08), win = o.loai === 'cua_so';
       const z1 = z + (win ? o.cao_bau : 0), z2 = z + (win ? o.cao_bau + 1.4 : 2.2), col = win ? '#7fb3d5' : '#8e5a3c';
-      box(hz ? [o.x - o.rong / 2, o.y - e, z1] : [o.x - e, o.y - o.rong / 2, z1], hz ? [o.x + o.rong / 2, o.y + e, z2] : [o.x + e, o.y + o.rong / 2, z2], col); });
+      prism(wquad(w, t0 - o.rong / 2, t0 + o.rong / 2, e), z1, z2, col); });
     f.furn.forEach(u => { const d = FURN[u.k]; if (!d) return; const sw = (u.rot || 0) % 180 ? [d[2], d[1]] : [d[1], d[2]];
       box([u.x - sw[0] / 2, u.y - sw[1] / 2, z + 0.12], [u.x + sw[0] / 2, u.y + sw[1] / 2, z + 0.12 + d[3]], d[4]); });
     z += f.cao; } });
@@ -662,7 +703,7 @@ function draw3() {
   const L = [0.4, 0.6, 0.7], ln = Math.hypot(...L);
   V.faces.map(f => { const q = f.p.map(cam); if (q.some(v => v[2] < 0.5)) return null;
     const n = [f.n[0], -f.n[1], f.n[2]], nx = n[0] * cy - n[1] * sy, ny0 = n[0] * sy + n[1] * cy, nu = ny0 * sp + n[2] * cp, nd = ny0 * cp - n[2] * sp;
-    const m = q.reduce((a, v) => [a[0] + v[0] / 4, a[1] + v[1] / 4, a[2] + v[2] / 4], [0, 0, 0]); if (nx * m[0] + nu * m[1] + nd * m[2] >= 0) return null;
+    const k = q.length, m = q.reduce((a, v) => [a[0] + v[0] / k, a[1] + v[1] / k, a[2] + v[2] / k], [0, 0, 0]); if (nx * m[0] + nu * m[1] + nd * m[2] >= 0) return null;
     const lam = 0.55 + 0.45 * Math.max(0, (f.n[0] * L[0] + f.n[1] * L[1] + f.n[2] * L[2]) / ln), h = parseInt(f.c.slice(1), 16), s = v => Math.min(255, Math.round(v * lam));
     return {s:q.map(v => [cw / 2 + V.px + v[0] / v[2] * sc, ch / 2 + V.py - v[1] / v[2] * sc]), d:m[2], c:`rgb(${s(h >> 16)},${s((h >> 8) & 255)},${s(h & 255)})`};
   }).filter(Boolean).sort((a, b) => b.d - a.d).forEach(f => { g.beginPath(); f.s.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
