@@ -57,10 +57,10 @@ body.locked>*:not(#gate){visibility:hidden}
 </form></div>
 <script>
 (function(){var h=function(s){var x=5381,t=s.normalize?s.normalize('NFC'):s;for(var i=0;i<t.length;i++)x=((x*33)^t.charCodeAt(i))>>>0;return x},ok=false;
-try{ok=localStorage.getItem('giapha-gate')==='2087736458'}catch(e){}
+try{var tk=localStorage.getItem('giapha-token');ok=!!tk&&h(decodeURIComponent(tk))===2087736458}catch(e){}
 if(ok)document.body.classList.remove('locked');
 document.getElementById('gateF').addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();var v=document.getElementById('gateA').value.trim().toLowerCase();
- if(h(v)===2087736458){try{localStorage.setItem('giapha-gate','2087736458')}catch(e){}document.body.classList.remove('locked');window.dispatchEvent(new Event('resize'))}
+ if(h(v)===2087736458){try{localStorage.setItem('giapha-token',encodeURIComponent(v.normalize?v.normalize('NFC'):v))}catch(e){}document.body.classList.remove('locked');window.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('giapha-unlock'))}
  else{document.getElementById('gateE').textContent='Chưa đúng, anh chị thử lại nhé.';document.getElementById('gateA').select()}},true);
 })();
 </script>
@@ -512,6 +512,12 @@ var _a, _b, _c, _d, _e;
     } catch (e) {
       toast("Không lưu được vào máy");
     }
+  }, sb2 = function(path, opt) {
+    opt = opt || {};
+    return fetch(SB.url + "/rest/v1/" + path, { method: opt.method || "GET", body: opt.body, headers: Object.assign({ apikey: SB.key, Authorization: "Bearer " + SB.key, "x-giapha": tok(), "Content-Type": "application/json" }, opt.headers || {}) }).then((r) => {
+      if (!r.ok) throw new Error("Lỗi máy chủ " + r.status);
+      return r.text().then((t) => t ? JSON.parse(t) : null);
+    });
   }, byBirth2 = function(a, b) {
     const s = seniority2(a, b, false);
     return s === "senior" ? -1 : s === "junior" ? 1 : a.name.localeCompare(b.name, "vi");
@@ -754,7 +760,7 @@ var _a, _b, _c, _d, _e;
     computeGen2();
     const n = P.size, g = new Set(GEN.values()).size;
     $("title").firstChild.nodeValue = meta.title || "Gia phả dòng họ";
-    $("subtitle").textContent = loaded ? "".concat(n, " thành viên · ").concat(g, " đời") : "Đang tải…";
+    $("subtitle").textContent = loaded ? "".concat(n, " thành viên · ").concat(g, " đời") + (cloud ? online === false ? " · chưa kết nối" : pending ? " · đang lưu…" : online ? " · đã đồng bộ" : "" : "") : "Đang tải…";
     const smp = all().some((p) => p.sample), b = $("banner");
     if (smp) {
       b.innerHTML = 'Đây là dữ liệu mẫu để xem thử. <button id="clrSample">Xoá dữ liệu mẫu</button>';
@@ -776,7 +782,7 @@ var _a, _b, _c, _d, _e;
     if (sh.k === "p" && P.has(sh.id)) openPerson2(sh.id);
     else if (sh.k === "f") openForm2(sh.d);
   };
-  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, printTree = printTree2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
+  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, sb = sb2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, printTree = printTree2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
   const TZ = 7, PI = Math.PI, DR = PI / 180, EPOCH = 2415021076998695e-9, SYN = 29.530588853;
   const jdFromDate = (dd, mm, yy) => {
     const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
@@ -846,12 +852,71 @@ var _a, _b, _c, _d, _e;
     { id: "s14", name: "Nguyễn Gia Bảo", gender: "male", by: 2015, bm: 6, bd: 1, spouses: [], parents: ["s12"], sample: true }
   ];
   const LS = "giapha-data";
+  const SB = { url: "", key: "" };
+  const cloud = !!(SB.url && SB.key);
+  let pending = 0, online = null, pulled = false;
+  const tok = () => {
+    try {
+      return localStorage.getItem("giapha-token") || "";
+    } catch (e) {
+      return "";
+    }
+  };
+  const row = (p) => {
+    const _a2 = p, { id } = _a2, data = __objRest(_a2, ["id"]);
+    return { id, data, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+  };
+  async function cloudWrite(fn) {
+    pending++;
+    try {
+      await fn();
+      online = true;
+    } catch (e) {
+      online = false;
+      toast("Chưa lưu được lên gia phả chung, kiểm tra mạng rồi thử lại");
+      throw e;
+    } finally {
+      pending--;
+      refresh2();
+    }
+  }
+  const upsert = (tb, rows) => sb2(tb, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+  async function pull() {
+    if (!cloud || !tok() || pending) return;
+    try {
+      const [ppl, mt] = await Promise.all([sb2("people?select=id,data"), sb2("meta?select=id,data")]);
+      online = true;
+      if (pending) return;
+      if (!pulled && !ppl.length && P.size) {
+        pulled = true;
+        await cloudWrite(() => upsert("people", all().map(row)));
+        if (meta.title) await cloudWrite(() => upsert("meta", [{ id: "info", data: { title: meta.title } }]));
+        return;
+      }
+      pulled = true;
+      P = new Map(ppl.map((r) => [r.id, Object.assign({}, r.data, { id: r.id })]));
+      const inf = (mt || []).find((r) => r.id === "info");
+      meta.title = inf && inf.data ? inf.data.title || "" : meta.title;
+      saveLocal2();
+      refresh2();
+    } catch (e) {
+      online = false;
+      refresh2();
+    }
+  }
+  async function saveTitle(v) {
+    meta.title = v;
+    saveLocal2();
+    refresh2();
+    if (cloud) await cloudWrite(() => upsert("meta", [{ id: "info", data: { title: v } }]));
+  }
   async function put(p) {
     const _a2 = p, { id } = _a2, rest = __objRest(_a2, ["id"]);
     if (local) {
       P.set(id, __spreadValues({}, p));
       saveLocal2();
       refresh2();
+      if (cloud) await cloudWrite(() => upsert("people", [row(p)]));
       return;
     }
     await db.doc("people/" + id).set(rest);
@@ -861,6 +926,7 @@ var _a, _b, _c, _d, _e;
       P.delete(id);
       saveLocal2();
       refresh2();
+      if (cloud) await cloudWrite(() => sb2("people?id=eq." + encodeURIComponent(id), { method: "DELETE", headers: { Prefer: "return=minimal" } }));
       return;
     }
     await db.doc("people/" + id).delete();
@@ -1106,8 +1172,7 @@ var _a, _b, _c, _d, _e;
       meta.title = v;
       try {
         if (!local) await db.doc("meta/info").set({ title: v });
-        else saveLocal2();
-        refresh2();
+        else await saveTitle(v);
         toast("Đã lưu tên");
       } catch (e2) {
         toast("Không lưu được");
@@ -1150,7 +1215,7 @@ var _a, _b, _c, _d, _e;
         if (j.title != null) {
           meta.title = j.title;
           if (!local) await db.doc("meta/info").set({ title: j.title });
-          else saveLocal2();
+          else await saveTitle(j.title);
         }
         toast("Đã phục hồi");
       } catch (e2) {
@@ -1250,6 +1315,16 @@ var _a, _b, _c, _d, _e;
       refresh2();
       if (st.v === "tree") centerTree2();
       restore2(sh);
+      if (cloud) {
+        pull();
+        setInterval(() => {
+          if (!document.hidden) pull();
+        }, 2e4);
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) pull();
+        });
+        addEventListener("giapha-unlock", pull);
+      }
       return;
     }
     let first = true;
