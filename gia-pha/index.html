@@ -33,7 +33,37 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="locked">
+<style>
+#gate{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;background:#1c1917;color:#fafaf9;display:flex;align-items:center;justify-content:center;padding:24px}
+body:not(.locked) #gate{display:none}
+body.locked>*:not(#gate){visibility:hidden}
+#gate form{width:100%;max-width:380px;text-align:center}
+#gate h2{font-size:30px;margin:18px 0 8px}
+#gate p{color:#d6d3d1;margin:0 0 22px}
+#gate .q{font:600 22px/1.4 "Playfair Display",Georgia,serif;margin-bottom:14px;color:#fff}
+#gate input{text-align:center;font-size:20px;background:#292524;border-color:#57534e;color:#fff;margin-bottom:12px}
+#gate button{width:100%;background:#d97706;color:#1c1917;border-radius:10px;font-weight:600;font-size:17px}
+#gate .err{color:#fca5a5;min-height:24px;margin-top:10px;font-size:15px}
+</style>
+<div id="gate"><form id="gateF" autocomplete="off">
+  <svg width="64" height="64" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#d97706"/><path d="M17 26V15M17 15l-6-5M17 15l6-5M11 10v-3M23 10v-3M17 15v-6" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+  <h2>Gia phả dòng họ</h2>
+  <p>Điền vào chỗ trống để vào xem gia phả</p>
+  <div class="q">Gia đình bà Kim – ……</div>
+  <input id="gateA" aria-label="Câu trả lời" placeholder="Điền vào đây" autocapitalize="words" spellcheck="false">
+  <button type="submit">Vào gia phả</button>
+  <div class="err" id="gateE" role="alert"></div>
+</form></div>
+<script>
+(function(){var h=function(s){var x=5381,t=s.normalize?s.normalize('NFC'):s;for(var i=0;i<t.length;i++)x=((x*33)^t.charCodeAt(i))>>>0;return x},ok=false;
+try{ok=localStorage.getItem('giapha-gate')==='2087736458'}catch(e){}
+if(ok)document.body.classList.remove('locked');
+document.getElementById('gateF').addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();var v=document.getElementById('gateA').value.trim().toLowerCase();
+ if(h(v)===2087736458){try{localStorage.setItem('giapha-gate','2087736458')}catch(e){}document.body.classList.remove('locked');window.dispatchEvent(new Event('resize'))}
+ else{document.getElementById('gateE').textContent='Chưa đúng, anh chị thử lại nhé.';document.getElementById('gateA').select()}},true);
+})();
+</script>
 
 <style>
 header{background:var(--top);color:#fafaf9;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px}
@@ -1158,7 +1188,7 @@ var _a, _b, _c, _d, _e;
   });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
-    saveForm();
+    if (e.target.id === "pf") saveForm();
   });
   document.addEventListener("change", (e) => {
     if (e.target.id === "f-dead") $("deadBox").classList.toggle("hide", !e.target.checked);
