@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gia phả dòng họ</title>
+<meta name="claude:search" content="Ứng dụng gia phả dòng họ cho điện thoại, viết lại từ Gia Phả OS. Xem sơ đồ phả hệ dạng cây, thêm và sửa thành viên, tự tìm danh xưng (bác, chú, cô, cậu, dì) giữa hai người, xem ngày giỗ theo âm lịch và sinh nhật sắp tới. Giao diện tông đá xám và hổ phách, thanh điều hướng dưới đáy như một ứng dụng di động. Còn gọi là cây gia phả, phả đồ, family tree.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gia phả">
+<meta name="theme-color" content="#1c1917">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#fafaf9;--card:#fff;--ink:#1c1917;--mut:#57534e;--line:#e7e5e4;--acc:#b45309;--accbg:#fef3c7;--m:#1e40af;--mbg:#dbeafe;--f:#be185d;--fbg:#fce7f3;--err:#dc2626;--top:#1c1917}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14110f;--card:#1f1b18;--ink:#f5f5f4;--mut:#a8a29e;--line:#3a3430;--acc:#f59e0b;--accbg:#3b2a0c;--m:#93c5fd;--mbg:#172554;--f:#f9a8d4;--fbg:#4a1530}}
+:root[data-theme=dark]{--bg:#14110f;--card:#1f1b18;--ink:#f5f5f4;--mut:#a8a29e;--line:#3a3430;--acc:#f59e0b;--accbg:#3b2a0c;--m:#93c5fd;--mbg:#172554;--f:#f9a8d4;--fbg:#4a1530}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{background:var(--ink);color:var(--bg);border-radius:10px;padding:0 16px;font-weight:600}
+.btn2{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;font-weight:500}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--top);color:#fafaf9;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px}
+header svg{flex:none}
+header h1{font-size:24px;flex:1;cursor:pointer}
+header small{display:block;font:500 13px Inter,sans-serif;color:#d6d3d1;margin-top:3px}
+#banner{background:var(--accbg);color:var(--ink);padding:10px 16px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#banner button{min-height:36px;text-decoration:underline;font-weight:600;color:var(--acc)}
+main{max-width:1000px;margin:0 auto}
+.view{padding:16px 16px 90px}
+</style>
+<header>
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#d97706"/><path d="M17 26V15M17 15l-6-5M17 15l6-5M11 10v-3M23 10v-3M17 15v-6" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+  <h1 id="title" title="Đổi tên gia phả">Gia phả dòng họ<small id="subtitle">Đang tải…</small></h1>
+</header>
+<div id="banner" class="hide"></div>
+
+<main>
+
+<style>
+#v-tree{padding:0}
+.tbar{display:flex;gap:8px;padding:12px 16px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--card)}
+.tbar select{flex:1 1 180px;min-height:44px}
+.tbar .z{display:flex;gap:4px}
+.tbar .z button{width:44px;border:1px solid var(--line);border-radius:10px;font-size:20px;background:var(--card)}
+#treeWrap{overflow:auto;height:calc(100vh - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:340px;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#tree{padding:24px 20px 60px;width:max-content;min-width:100%}
+.tree ul{padding-top:22px;position:relative;display:flex;justify-content:center;margin:0;padding-left:0}
+.tree>ul{padding-top:0}
+.tree li{list-style:none;text-align:center;position:relative;padding:22px 5px 0;display:flex;flex-direction:column;align-items:center}
+.tree li::before,.tree li::after{content:'';position:absolute;top:0;right:50%;border-top:2px solid var(--line);width:50%;height:22px}
+.tree li::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.tree li:only-child::before,.tree li:only-child::after{display:none}
+.tree li:only-child{padding-top:0}
+.tree li:first-child::before,.tree li:last-child::after{border:0}
+.tree li:last-child::before{border-right:2px solid var(--line);border-radius:0 8px 0 0}
+.tree li:first-child::after{border-radius:8px 0 0 0}
+.tree ul ul::before{content:'';position:absolute;top:0;left:50%;border-left:2px solid var(--line);height:22px}
+.tree>ul>li{padding-top:0}.tree>ul>li::before,.tree>ul>li::after{display:none}
+.couple{display:flex;gap:4px;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;position:relative}
+.pc{display:flex;flex-direction:column;align-items:center;width:104px;padding:8px 4px 6px;border-radius:10px;text-align:center}
+.pc:active{background:var(--accbg)}
+.pc .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:600 15px Inter,sans-serif;margin-bottom:5px}
+.pc.male .av{background:var(--mbg);color:var(--m)}.pc.female .av{background:var(--fbg);color:var(--f)}.pc.other .av{background:var(--line)}
+.pc b{font-size:13px;font-weight:600;line-height:1.25}
+.pc span{font-size:12px;color:var(--mut);margin-top:2px}
+.pc.dead .av{filter:grayscale(1);opacity:.7}
+.pc.hit{outline:2px solid var(--acc)}
+.amp{align-self:center;color:var(--mut);font-size:13px}
+.tog{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);min-height:26px;height:26px;padding:0 9px;border-radius:13px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:600;z-index:1}
+.gen{font-size:12px;color:var(--acc);font-weight:600;margin-bottom:4px}
+.empty{padding:48px 20px;text-align:center;color:var(--mut)}
+.empty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+.empty .btn{margin-top:16px}
+</style>
+<section id="v-tree" class="view">
+  <div class="tbar">
+    <select id="rootSel" aria-label="Bắt đầu cây từ"></select>
+    <div class="z"><button id="zOut" aria-label="Thu nhỏ">−</button><button id="zIn" aria-label="Phóng to">+</button></div>
+  </div>
+  <div id="treeWrap"><div id="tree" class="tree"></div></div>
+</section>
+
+<style>
+.srch{display:flex;gap:8px;margin-bottom:14px}
+.srch input{flex:1}
+.gh{font:600 13px Inter,sans-serif;color:var(--acc);margin:18px 0 6px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;width:100%;text-align:left}
+.row .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:600;flex:none;font-size:14px}
+.row.male .av{background:var(--mbg);color:var(--m)}.row.female .av{background:var(--fbg);color:var(--f)}.row.other .av{background:var(--line)}
+.row div{flex:1}.row b{display:block;font-weight:600}.row small{color:var(--mut);font-size:13px}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--acc);color:#fff;font-size:30px;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:5}
+</style>
+<section id="v-list" class="view hide">
+  <div class="srch"><input id="q" type="search" placeholder="Tìm theo tên…" aria-label="Tìm thành viên"></div>
+  <div id="mlist"></div>
+</section>
+
+<style>
+.kin{display:grid;gap:10px}
+.kin label{font-size:14px;color:var(--mut);font-weight:500}
+.swap{justify-self:center;width:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
+.res{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.res p{margin:0 0 12px}.res .t{font:600 30px/1.1 "Playfair Display",serif;color:var(--acc);display:block;margin-top:2px}
+.res .note{font-size:14px;color:var(--mut);margin:12px 0 0;border-top:1px solid var(--line);padding-top:12px}
+.lead{color:var(--mut);margin:0 0 16px;font-size:15px}
+</style>
+<section id="v-kin" class="view hide">
+  <h2 style="font-size:28px;margin-bottom:6px">Tìm danh xưng</h2>
+  <p class="lead">Chọn hai người để biết họ gọi nhau thế nào.</p>
+  <div class="kin">
+    <label for="kA">Người thứ nhất</label><select id="kA"></select>
+    <button class="swap" id="kSwap" aria-label="Đổi chỗ hai người">⇅</button>
+    <label for="kB">Người thứ hai</label><select id="kB"></select>
+  </div>
+  <div id="kRes"></div>
+</section>
+
+<style>
+.today{background:var(--top);color:#fafaf9;border-radius:16px;padding:18px;margin-bottom:16px}
+.today b{font:600 30px/1.1 "Playfair Display",serif;display:block;margin:4px 0}
+.today small{color:#d6d3d1;font-size:14px}
+.ev{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:6px;width:100%;text-align:left}
+.ev .d{width:54px;text-align:center;flex:none;border-radius:10px;padding:6px 0;background:var(--accbg);color:var(--acc)}
+.ev .d b{display:block;font-size:20px;line-height:1}.ev .d small{font-size:11px;font-weight:600}
+.ev.bd .d{background:var(--mbg);color:var(--m)}
+.ev div{flex:1}.ev strong{display:block;font-weight:600}.ev span{font-size:13px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 16px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stats b{font:600 28px "Playfair Display",serif;display:block}.stats small{color:var(--mut);font-size:13px}
+.bars div{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:14px}
+.bars i{display:block;height:14px;border-radius:4px;background:var(--acc)}
+.bars span{width:52px;flex:none;color:var(--mut)}
+.seg{display:flex;gap:6px;margin-bottom:14px}
+.seg button{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
+.more h3{font-size:22px;margin:22px 0 8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style>
+<section id="v-ev" class="view hide">
+  <div class="today" id="today"></div>
+  <div class="seg" role="group" aria-label="Lọc sự kiện"><button data-f="all" aria-pressed="true">Tất cả</button><button data-f="gio" aria-pressed="false">Ngày giỗ</button><button data-f="bd" aria-pressed="false">Sinh nhật</button></div>
+  <div id="evlist"></div>
+</section>
+
+<section id="v-more" class="view hide more">
+  <h2 style="font-size:28px">Thống kê</h2>
+  <div class="stats" id="stats"></div>
+  <div class="bars" id="genbars"></div>
+  <h3>Tên gia phả</h3>
+  <div class="srch"><input id="famName" placeholder="Ví dụ: Gia phả họ Nguyễn"><button class="btn" id="saveName">Lưu</button></div>
+  <h3>Sao lưu dữ liệu</h3>
+  <p class="lead">Dữ liệu được lưu ngay trên máy này. Nên tạo bản sao lưu định kỳ và cất vào Ghi chú hoặc Zalo, để chuyển sang máy khác hoặc phục hồi khi cần.</p>
+  <textarea id="bk" aria-label="Dữ liệu JSON"></textarea>
+  <div class="acts"><button class="btn2" id="bkMake">Tạo bản sao lưu</button><button class="btn2" id="bkCopy">Chép</button><button class="btn2" id="bkLoad">Phục hồi từ nội dung đã dán</button></div>
+  <p class="lead" style="margin-top:22px;font-size:13px">Viết lại từ mã nguồn mở Gia Phả OS (homielab, giấy phép MIT).</p>
+</section>
+</main>
+
+<button class="fab" id="fab" aria-label="Thêm thành viên">+</button>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:12px;color:var(--mut);min-height:58px}
+nav button[aria-current=page]{color:var(--acc);font-weight:600}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<nav aria-label="Điều hướng">
+  <button data-v="tree" aria-current="page"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 7v4M5 16v-3h14v3"/></svg>Phả đồ</button>
+  <button data-v="list"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg>Thành viên</button>
+  <button data-v="kin"><svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Danh xưng</button>
+  <button data-v="ev"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ngày giỗ</button>
+  <button data-v="more"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Thêm</button>
+</nav>
+
+<style>
+.sheet{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(12,10,9,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.ph h2{flex:1;font-size:26px}
+.x{width:44px;font-size:26px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 10px;font-size:15px;margin-bottom:16px}
+.kv dt{color:var(--mut)}.kv dd{margin:0}
+.rel h3{font:600 13px Inter,sans-serif;color:var(--acc);margin:14px 0 6px}
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:5px;font-size:14px;font-weight:500;color:var(--mut)}
+.trip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;color:var(--ink)!important}
+.chk input{width:22px;height:22px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips span{background:var(--accbg);border-radius:16px;padding:4px 4px 4px 12px;display:flex;align-items:center;font-size:14px;color:var(--ink)}
+.chips button{min-height:30px;width:30px;font-size:18px}
+.hint{font-size:13px;color:var(--mut);font-weight:400}
+.linkb{color:var(--acc);font-weight:600;min-height:36px;text-align:left;font-size:14px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:40;max-width:90vw}
+</style>
+<div class="sheet hide" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<div class="sheet hide" id="dlg" role="alertdialog" aria-modal="true" style="align-items:center;z-index:30"><div class="panel" style="border-radius:16px;max-width:400px;margin:16px"><p id="dlgMsg" style="margin:0 0 16px"></p><div class="acts" style="justify-content:flex-end"><button class="btn2" id="dlgNo">Huỷ</button><button class="btn" id="dlgYes">Đồng ý</button></div></div></div>
+<div id="toast" class="hide" role="status"></div>
+
+<script>
+if(!Array.prototype.flatMap){Array.prototype.flatMap=function(f,t){return[].concat.apply([],this.map(f,t))}}
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __objRest = (source, exclude) => {
+  var target = {};
+  for (var prop in source)
+    if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+      target[prop] = source[prop];
+  if (source != null && __getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(source)) {
+      if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+        target[prop] = source[prop];
+    }
+  return target;
+};
+var _a, _b, _c, _d, _e;
+{
+  let newMoon2 = function(k) {
+    const T = k / 1236.85, T2 = T * T, T3 = T2 * T;
+    let jd1 = 241502075933e-5 + 29.53058868 * k + 1178e-7 * T2 - 155e-9 * T3;
+    jd1 += 33e-5 * Math.sin((166.56 + 132.87 * T - 9173e-6 * T2) * DR);
+    const M = 359.2242 + 29.10535608 * k - 333e-7 * T2 - 347e-8 * T3, Mp = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 1236e-8 * T3, F = 21.2964 + 390.67050646 * k - 16528e-7 * T2 - 239e-8 * T3;
+    let c1 = (0.1734 - 393e-6 * T) * Math.sin(M * DR) + 21e-4 * Math.sin(2 * DR * M);
+    c1 = c1 - 0.4068 * Math.sin(Mp * DR) + 0.0161 * Math.sin(DR * 2 * Mp);
+    c1 = c1 - 4e-4 * Math.sin(DR * 3 * Mp);
+    c1 = c1 + 0.0104 * Math.sin(DR * 2 * F) - 51e-4 * Math.sin(DR * (M + Mp));
+    c1 = c1 - 74e-4 * Math.sin(DR * (M - Mp)) + 4e-4 * Math.sin(DR * (2 * F + M));
+    c1 = c1 - 4e-4 * Math.sin(DR * (2 * F - M)) - 6e-4 * Math.sin(DR * (2 * F + Mp));
+    c1 = c1 + 1e-3 * Math.sin(DR * (2 * F - Mp)) + 5e-4 * Math.sin(DR * (2 * Mp + M));
+    const dT = T < -11 ? 1e-3 + 839e-6 * T + 2261e-7 * T2 - 845e-8 * T3 - 81e-9 * T * T3 : -278e-6 + 265e-6 * T + 262e-6 * T2;
+    return jd1 + c1 - dT;
+  }, sunLong2 = function(jdn) {
+    const T = (jdn - 2451545) / 36525, T2 = T * T, M = 357.5291 + 35999.0503 * T - 1559e-7 * T2 - 48e-8 * T * T2, L0 = 280.46645 + 36000.76983 * T + 3032e-7 * T2;
+    let DL = (1.9146 - 4817e-6 * T - 14e-6 * T2) * Math.sin(DR * M);
+    DL += (0.019993 - 101e-6 * T) * Math.sin(DR * 2 * M) + 29e-5 * Math.sin(DR * 3 * M);
+    let L = (L0 + DL) * DR;
+    return L - PI * 2 * Math.floor(L / (PI * 2));
+  }, m112 = function(yy) {
+    const k = Math.floor((jdFromDate(31, 12, yy) - 2415021) / SYN);
+    let nm = nmDay(k);
+    if (sunTerm(nm) >= 9) nm = nmDay(k - 1);
+    return nm;
+  }, leapOff2 = function(a11) {
+    const k = Math.floor((a11 - EPOCH) / SYN + 0.5);
+    let last, i = 1, arc = sunTerm(nmDay(k + i));
+    do {
+      last = arc;
+      i++;
+      arc = sunTerm(nmDay(k + i));
+    } while (arc !== last && i < 14);
+    return i - 1;
+  }, solar2lunar2 = function(dd, mm, yy) {
+    const dn = jdFromDate(dd, mm, yy), k = Math.floor((dn - EPOCH) / SYN);
+    let ms = nmDay(k + 1);
+    for (let i = k; ms > dn; i--) ms = nmDay(i);
+    let a11 = m112(yy), b11 = a11, ly;
+    if (a11 >= ms) {
+      ly = yy;
+      a11 = m112(yy - 1);
+    } else {
+      ly = yy + 1;
+      b11 = m112(yy + 1);
+    }
+    const day = dn - ms + 1, diff = Math.floor((ms - a11) / 29);
+    let leap = false, mon = diff + 11;
+    if (b11 - a11 > 365) {
+      const lo = leapOff2(a11);
+      if (diff >= lo) {
+        mon = diff + 10;
+        if (diff === lo) leap = true;
+      }
+    }
+    if (mon > 12) mon -= 12;
+    if (mon >= 11 && diff < 4) ly -= 1;
+    return { day, month: mon, year: ly, leap };
+  }, lunar2solar2 = function(ld, lm, ly, leap) {
+    let a11, b11;
+    if (lm < 11) {
+      a11 = m112(ly - 1);
+      b11 = m112(ly);
+    } else {
+      a11 = m112(ly);
+      b11 = m112(ly + 1);
+    }
+    const k = Math.floor(0.5 + (a11 - EPOCH) / SYN);
+    let off = lm - 11;
+    if (off < 0) off += 12;
+    if (b11 - a11 > 365) {
+      const lo = leapOff2(a11);
+      let lpm = lo - 2;
+      if (lpm <= 0) lpm += 12;
+      if (leap && lm !== lpm) return null;
+      if (leap || off >= lo) off += 1;
+    } else if (leap) return null;
+    const st2 = nmDay(k + off), len = nmDay(k + off + 1) - st2;
+    if (ld < 1 || ld > len) return null;
+    return jdToDate(st2 + ld - 1);
+  }, ancTerm2 = function(d, g, s) {
+    if (d === 1) return bg(g, "Bố", "Mẹ", "Bố/Mẹ");
+    if (d === 2) return bg(g, "Ông", "Bà", "Ông/Bà") + " " + SIDE[s];
+    if (d === 3) return bg(g, "Cụ ông (ông cố)", "Cụ bà (bà cố)", "Cụ ông/bà (ông/bà cố)") + " " + SIDE[s];
+    return ancTitle(d);
+  }, callSpRel2 = function(t, suf) {
+    if (t === "Bố" || t === "Mẹ" || t === "Bố/Mẹ") return t + suf;
+    const s = SIB.get(t);
+    if (s) return s + suf;
+    const c = COU.get(t);
+    if (c) return c + suf + " (họ)";
+    return t;
+  }, seniority2 = function(a, b, same = true) {
+    const bo = () => a.order == null || b.order == null || a.order === b.order ? "unknown" : a.order < b.order ? "senior" : "junior";
+    const bd = () => {
+      for (const [x, y] of [[a.by, b.by], [a.bm, b.bm], [a.bd, b.bd]]) {
+        if (x == null || y == null) return "unknown";
+        if (x < y) return "senior";
+        if (x > y) return "junior";
+      }
+      return "unknown";
+    };
+    const [f, s] = same ? [bo, bd] : [bd, bo];
+    const r = f();
+    return r === "unknown" ? s() : r;
+  }, uncleT2 = function(side, sen, g) {
+    const p = sen === "unknown" ? bg(g, "Bác/Chú", "Bác/Cô", "Bác/Chú/Cô") : sen === "junior" ? "Bác" : bg(g, "Chú", "Cô", "Chú/Cô");
+    const m = bg(g, "Cậu", "Dì", "Cậu/Dì");
+    return side === "paternal" ? p : side === "maternal" ? m : join(p, m);
+  }, resolve2 = function(dA, dB, A, B, pA, pB, same) {
+    var _a2, _b2, _c2;
+    if (dA === 0) {
+      const side2 = sideOf((_a2 = pB[1]) != null ? _a2 : A);
+      return [desTerm(dB), ancTerm2(dB, A.gender, side2), null];
+    }
+    if (dB === 0) {
+      const side2 = sideOf((_b2 = pA[1]) != null ? _b2 : B);
+      return [ancTerm2(dA, B.gender, side2), desTerm(dA), null];
+    }
+    const bA = pA[pA.length - 1], bB = pB[pB.length - 1], sen = seniority2(bA, bB, same(bA, bB)), un = sen === "unknown" ? [bA, bB] : null;
+    if (dA === 1 && dB === 1) {
+      if (sen === "unknown") return [sibT(B.gender), sibT(A.gender), [A, B]];
+      return sen === "senior" ? [sibT(B.gender, "younger"), sibT(A.gender, "older"), null] : [sibT(B.gender, "older"), sibT(A.gender, "younger"), null];
+    }
+    if (dA > 1 && dB === 1) {
+      const bs = sideOf(bA), t = uncleT2(bs, sen, B.gender);
+      let pre = "";
+      if (dA === 3) pre = bg(B.gender, "Ông ", "Bà ", "Ông/Bà ");
+      else if (dA === 4) pre = bg(B.gender, "Cụ ông ", "Cụ bà ", "Cụ ông/bà ");
+      else if (dA > 4) pre = ancTitle(dA - 1) + " ";
+      return [(pre + t).trim(), dA >= DES.length ? desTerm(dA) : "Cháu", bs !== "maternal" ? un : null];
+    }
+    if (dA === 1 && dB > 1) {
+      const [x2, y2, u2] = resolve2(dB, dA, B, A, pB, pA, same);
+      return [y2, x2, u2];
+    }
+    const side = sideOf((_c2 = pA[1]) != null ? _c2 : bA);
+    if (dA === dB) {
+      const uns = (g) => bg(g, "Anh/Em họ", "Chị/Em họ", "Anh/Chị/Em họ"), old = (g) => bg(g, "Anh họ", "Chị họ", "Anh/Chị họ");
+      if (sen === "unknown") return [uns(B.gender), uns(A.gender), un];
+      return sen === "senior" ? ["Em họ", old(A.gender), null] : [old(B.gender), "Em họ", null];
+    }
+    if (dA > dB) {
+      const diff = dA - dB;
+      return [diff === 1 ? uncleT2(side, sen, B.gender) + " họ" : bg(B.gender, "Ông họ", "Bà họ", "Ông/Bà họ"), "Cháu họ", diff === 1 && side !== "maternal" ? un : null];
+    }
+    const [x, y, u] = resolve2(dB, dA, B, A, pB, pA, same);
+    return [y, x, u];
+  }, ancestry2 = function(id) {
+    const m = /* @__PURE__ */ new Map([[id, { depth: 0, path: [] }]]), q = [id];
+    while (q.length) {
+      const c = q.shift(), cd = m.get(c), p = P.get(c);
+      for (const pid of (p == null ? void 0 : p.parents) || []) {
+        if (!P.has(pid) || m.has(pid)) continue;
+        m.set(pid, { depth: cd.depth + 1, path: [...cd.path, p] });
+        q.push(pid);
+      }
+    }
+    return m;
+  }, blood2 = function(A, B) {
+    const a = ancestry2(A.id), b = ancestry2(B.id);
+    let best = null;
+    for (const [id, x2] of a) {
+      const y2 = b.get(id);
+      if (y2 && (!best || x2.depth + y2.depth < best.s)) best = { id, s: x2.depth + y2.depth };
+    }
+    if (!best) return null;
+    const x = a.get(best.id), y = b.get(best.id);
+    const same = (u, v) => {
+      const s1 = new Set(u.parents || []), s2 = new Set(v.parents || []);
+      return s1.size > 0 && s1.size === s2.size && [...s1].every((i) => s2.has(i));
+    };
+    const [ab, ba, un] = resolve2(x.depth, y.depth, A, B, x.path, y.path, same);
+    return { ab, ba, un, lca: P.get(best.id), dA: x.depth, dB: y.depth };
+  }, kinship2 = function(A, B) {
+    if (A.id === B.id) return { ab: "Chính mình", ba: "Chính mình" };
+    if ((A.spouses || []).includes(B.id)) return { ab: bg(B.gender, "Chồng", "Vợ", "Vợ/Chồng"), ba: bg(A.gender, "Chồng", "Vợ", "Vợ/Chồng"), how: "Hai người là vợ chồng." };
+    const r = blood2(A, B);
+    if (r) return __spreadProps(__spreadValues({}, r), { how: howTxt2(A, B, r) });
+    const suf = (p, s) => p.gender === "male" ? " vợ" : p.gender === "female" ? " chồng" : bg(s.gender, " chồng", " vợ", " vợ/chồng");
+    for (const sid of A.spouses || []) {
+      const S = P.get(sid);
+      if (!S) continue;
+      const x = blood2(S, B);
+      if (!x) continue;
+      if (x.dB === 1 && x.dA === 0) return { ab: "Con riêng của " + bg(S.gender, "chồng", "vợ", "vợ/chồng"), ba: bg(A.gender, "Bố dượng", "Mẹ kế", "Bố dượng/Mẹ kế"), how: "".concat(B.name, " là con của ").concat(S.name, ", ").concat(bg(S.gender, "chồng", "vợ", "vợ/chồng"), " của ").concat(A.name, "."), un: x.un };
+      return { ab: callSpRel2(x.ab, suf(A, S)), ba: look(BY_REL, x.ba, A.gender), how: "Qua ".concat(S.name, " (").concat(bg(S.gender, "chồng", "vợ", "vợ/chồng"), " của ").concat(A.name, "). ") + howTxt2(S, B, x), un: x.un };
+    }
+    for (const sid of B.spouses || []) {
+      const S = P.get(sid);
+      if (!S) continue;
+      const x = blood2(A, S);
+      if (!x) continue;
+      if (x.dA === 1 && x.dB === 0) return { ab: bg(B.gender, "Bố dượng", "Mẹ kế", "Bố dượng/Mẹ kế"), ba: "Con riêng của " + bg(S.gender, "chồng", "vợ", "vợ/chồng"), how: "".concat(A.name, " là con của ").concat(S.name, ", ").concat(bg(S.gender, "chồng", "vợ", "vợ/chồng"), " của ").concat(B.name, "."), un: x.un };
+      const fm = ANC_G.get(x.ab);
+      return { ab: fm ? fm[B.gender] : look(SP_REL, x.ab, B.gender), ba: callSpRel2(x.ba, suf(B, S)), how: "Qua ".concat(S.name, " (").concat(bg(S.gender, "chồng", "vợ", "vợ/chồng"), " của ").concat(B.name, "). ") + howTxt2(A, S, x), un: x.un };
+    }
+    return null;
+  }, howTxt2 = function(A, B, r) {
+    if (r.dA === 0) return "".concat(B.name, " là hậu duệ đời thứ ").concat(r.dB, " của ").concat(A.name, ".");
+    if (r.dB === 0) return "".concat(A.name, " là hậu duệ đời thứ ").concat(r.dA, " của ").concat(B.name, ".");
+    return "Tổ chung gần nhất là ".concat(r.lca.name, ": cách ").concat(A.name, " ").concat(r.dA, " đời, cách ").concat(B.name, " ").concat(r.dB, " đời.");
+  }, saveLocal2 = function() {
+    try {
+      localStorage.setItem(LS, JSON.stringify({ title: meta.title || "", people: all() }));
+    } catch (e) {
+      toast("Không lưu được vào máy");
+    }
+  }, byBirth2 = function(a, b) {
+    const s = seniority2(a, b, false);
+    return s === "senior" ? -1 : s === "junior" ? 1 : a.name.localeCompare(b.name, "vi");
+  }, computeGen2 = function() {
+    GEN = /* @__PURE__ */ new Map();
+    const seen = /* @__PURE__ */ new Set();
+    const g = (id) => {
+      if (GEN.has(id)) return GEN.get(id);
+      if (seen.has(id)) return 1;
+      seen.add(id);
+      const p = P.get(id);
+      let v = 1;
+      const ps = (p.parents || []).filter((x) => P.has(x));
+      if (ps.length) v = Math.max(...ps.map(g)) + 1;
+      else {
+        const sp = (p.spouses || []).map((x) => P.get(x)).filter((s) => s && (s.parents || []).some((x) => P.has(x)));
+        if (sp.length) v = g(sp[0].id);
+      }
+      GEN.set(id, v);
+      return v;
+    };
+    all().forEach((p) => g(p.id));
+  }, roots2 = function() {
+    return all().filter((p) => !(p.parents || []).some((x) => P.has(x)) && !(p.inLaw && (p.spouses || []).some((s) => P.has(s)))).map((p) => ({ p, n: descCount(p.id) })).sort((a, b) => b.n - a.n || GEN.get(a.p.id) - GEN.get(b.p.id));
+  }, pcard2 = function(p) {
+    return '<button class="pc '.concat(esc(p.gender)).concat(p.deceased ? " dead" : "", '" data-open="').concat(esc(p.id), '"><span class="av">').concat(esc(initials(p.name)), "</span><b>").concat(esc(p.name), "</b><span>").concat(esc(yrs(p)), "</span></button>");
+  }, renderTree2 = function() {
+    var _a2;
+    const t = $("tree");
+    const rs = roots2();
+    const sel = $("rootSel");
+    sel.innerHTML = rs.map((r) => '<option value="'.concat(esc(r.p.id), '">Từ ').concat(esc(r.p.name), " (").concat(r.n, " hậu duệ)</option>")).join("") + all().filter((p) => !rs.some((r) => r.p.id === p.id)).sort((a, b) => GEN.get(a.id) - GEN.get(b.id)).map((p) => '<option value="'.concat(esc(p.id), '">Từ ').concat(esc(p.name), " · Đời ").concat(GEN.get(p.id), "</option>")).join("");
+    if (!P.size) {
+      t.innerHTML = '<div class="empty"><h2>Chưa có ai trong gia phả</h2><p>Bắt đầu bằng người cao tuổi nhất mà dòng họ còn ghi nhớ, rồi thêm con cháu dần.</p><button class="btn" data-add="1">Thêm người đầu tiên</button></div>';
+      return;
+    }
+    if (!P.has(st.root)) st.root = ((_a2 = rs[0]) == null ? void 0 : _a2.p.id) || all()[0].id;
+    sel.value = st.root;
+    const seen = /* @__PURE__ */ new Set(), col = new Set(st.collapsed);
+    const node = (p) => {
+      if (seen.has(p.id)) return "";
+      seen.add(p.id);
+      const sp = (p.spouses || []).map((x) => P.get(x)).filter(Boolean);
+      sp.forEach((s) => seen.add(s.id));
+      const ch = kidsOfCouple(p.id).filter((c) => !seen.has(c.id));
+      const closed = col.has(p.id);
+      return '<li><div class="gen">Đời '.concat(GEN.get(p.id), '</div><div class="couple">').concat(pcard2(p)).concat(sp.map((s) => '<span class="amp">♥</span>' + pcard2(s)).join("")).concat(ch.length ? '<button class="tog" data-tog="'.concat(esc(p.id), '" aria-expanded="').concat(!closed, '">').concat(closed ? "+" + ch.length : "−", "</button>") : "", "</div>").concat(ch.length && !closed ? "<ul>" + ch.map(node).join("") + "</ul>" : "", "</li>");
+    };
+    t.innerHTML = "<ul>" + node(P.get(st.root)) + "</ul>";
+    t.style.zoom = st.zoom;
+  }, centerTree2 = function(id) {
+    const w = $("treeWrap");
+    requestAnimationFrame(() => {
+      const el = id && document.querySelector('#tree [data-open="'.concat(CSS.escape(id), '"]'));
+      if (el) {
+        document.querySelectorAll(".pc.hit").forEach((x) => x.classList.remove("hit"));
+        el.classList.add("hit");
+        const r = el.getBoundingClientRect(), wr = w.getBoundingClientRect();
+        w.scrollBy({ left: r.left - wr.left - wr.width / 2 + r.width / 2, top: r.top - wr.top - wr.height / 3, behavior: "smooth" });
+      } else w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2;
+    });
+  }, renderList2 = function() {
+    const q = st.q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+    const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+    const ps = all().filter((p) => !q || norm(p.name + " " + (p.other || "")).includes(q)).sort((a, b) => GEN.get(a.id) - GEN.get(b.id) || byBirth2(a, b));
+    let h = "", g = 0;
+    for (const p of ps) {
+      if (GEN.get(p.id) !== g) {
+        g = GEN.get(p.id);
+        h += '<div class="gh">Đời thứ '.concat(g, "</div>");
+      }
+      h += '<button class="row '.concat(esc(p.gender), '" data-open="').concat(esc(p.id), '"><span class="av">').concat(esc(initials(p.name)), "</span><div><b>").concat(esc(p.name), "</b><small>").concat(esc([yrs(p), p.inLaw ? bg(p.gender, "Con rể", "Con dâu", "Dâu/rể") : ""].filter(Boolean).join(" · ")), "</small></div></button>");
+    }
+    $("mlist").innerHTML = h || '<p class="empty">Không tìm thấy ai.</p>';
+  }, renderKin2 = function() {
+    const opts = all().sort((a, b) => GEN.get(a.id) - GEN.get(b.id) || byBirth2(a, b)).map((p) => '<option value="'.concat(esc(p.id), '">').concat(esc(p.name), " · Đời ").concat(GEN.get(p.id), "</option>")).join("");
+    const ph = '<option value="">— Chọn người —</option>';
+    $("kA").innerHTML = ph + opts;
+    $("kB").innerHTML = ph + opts;
+    if (!P.has(st.kA)) st.kA = "";
+    if (!P.has(st.kB)) st.kB = "";
+    $("kA").value = st.kA;
+    $("kB").value = st.kB;
+    const A = P.get(st.kA), B = P.get(st.kB), o = $("kRes");
+    if (!A || !B) {
+      o.innerHTML = "";
+      return;
+    }
+    const r = kinship2(A, B);
+    if (!r) {
+      o.innerHTML = '<div class="res"><p>Chưa tìm thấy quan hệ giữa <b>'.concat(esc(A.name), "</b> và <b>").concat(esc(B.name), "</b>. Hãy kiểm tra cha mẹ, vợ chồng của hai người đã được nối trong gia phả chưa.</p></div>");
+      return;
+    }
+    o.innerHTML = '<div class="res"><p>'.concat(esc(A.name), " gọi ").concat(esc(B.name), ' là<span class="t">').concat(esc(r.ab), "</span></p><p>").concat(esc(B.name), " gọi ").concat(esc(A.name), ' là<span class="t">').concat(esc(r.ba), "</span></p>").concat(r.how ? '<p class="note">'.concat(esc(r.how), "</p>") : "").concat(r.un ? '<p class="note">Chưa rõ ai lớn hơn giữa '.concat(esc(r.un[0].name), " và ").concat(esc(r.un[1].name), ". Thêm năm sinh hoặc thứ tự con để danh xưng chính xác hơn.</p>") : "", "</div>");
+  }, today2 = function() {
+    const d = /* @__PURE__ */ new Date();
+    return [d.getDate(), d.getMonth() + 1, d.getFullYear()];
+  }, lunarDeath2 = function(p) {
+    if (p.ldd && p.ldm) return [p.ldd, p.ldm];
+    if (p.dd && p.dm && p.dy) {
+      const l = solar2lunar2(p.dd, p.dm, p.dy);
+      return [l.day, l.month];
+    }
+    return null;
+  }, nextGio2 = function(ld, lm) {
+    const [d, m, y] = today2(), t = jdFromDate(d, m, y), ly = solar2lunar2(d, m, y).year;
+    for (const yy of [ly - 1, ly, ly + 1]) {
+      const s = lunar2solar2(ld, lm, yy, false) || (ld === 30 ? lunar2solar2(29, lm, yy, false) : null);
+      if (s) {
+        const j = jdFromDate(...s);
+        if (j >= t) return { s, days: j - t };
+      }
+    }
+    return null;
+  }, nextBd2 = function(d, m) {
+    const [td, tm, ty] = today2(), t = jdFromDate(td, tm, ty);
+    for (const y of [ty, ty + 1]) {
+      if (m === 2 && d === 29 && !(y % 4 === 0 && (y % 100 || y % 400 === 0))) continue;
+      const j = jdFromDate(d, m, y);
+      if (j >= t) return { s: [d, m, y], days: j - t };
+    }
+    return null;
+  }, renderEv2 = function() {
+    const [d, m, y] = today2(), l = solar2lunar2(d, m, y);
+    $("today").innerHTML = "<small>Hôm nay ".concat(d, "/").concat(m, "/").concat(y, "</small><b>").concat(l.day, " tháng ").concat(l.month).concat(l.leap ? " nhuận" : "", "</b><small>Âm lịch · năm ").concat(canChi(l.year), "</small>");
+    const ev = [];
+    for (const p of all()) {
+      if (p.deceased) {
+        const ld = lunarDeath2(p);
+        if (ld) {
+          const n = nextGio2(...ld);
+          if (n) ev.push({ p, k: "gio", n, lab: "Giỗ ngày ".concat(ld[0], "/").concat(ld[1], " âm lịch") + (p.dy ? " · năm thứ ".concat(n.s[2] - p.dy) : "") });
+        }
+      } else if (p.bd && p.bm) {
+        const n = nextBd2(p.bd, p.bm);
+        if (n) ev.push({ p, k: "bd", n, lab: "Sinh nhật" + (p.by ? " · tròn ".concat(n.s[2] - p.by, " tuổi") : "") });
+      }
+    }
+    const f = ev.filter((e) => st.ef === "all" || e.k === st.ef).sort((a, b) => a.n.days - b.n.days);
+    $("evlist").innerHTML = f.map((e) => '<button class="ev '.concat(e.k, '" data-open="').concat(esc(e.p.id), '"><span class="d"><b>').concat(e.n.s[0], "</b><small>th ").concat(e.n.s[1], "</small></span><div><strong>").concat(esc(e.p.name), "</strong><span>").concat(esc(e.lab), " · ").concat(e.n.days === 0 ? "hôm nay" : e.n.days === 1 ? "ngày mai" : "còn " + e.n.days + " ngày", "</span></div></button>")).join("") || '<p class="empty">Chưa có ngày giỗ hay sinh nhật nào. Thêm ngày mất (dương hoặc âm) hoặc ngày sinh vào hồ sơ thành viên.</p>';
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.f === st.ef));
+  }, renderMore2 = function() {
+    const ps = all(), male = ps.filter((p) => p.gender === "male").length, fem = ps.filter((p) => p.gender === "female").length, dead = ps.filter((p) => p.deceased).length;
+    const gens = /* @__PURE__ */ new Map();
+    ps.forEach((p) => gens.set(GEN.get(p.id), (gens.get(GEN.get(p.id)) || 0) + 1));
+    const mx = Math.max(1, ...gens.values());
+    $("stats").innerHTML = [[ps.length, "Thành viên"], [gens.size, "Thế hệ"], [male + " · " + fem, "Nam · Nữ"], [ps.length - dead + " · " + dead, "Còn sống · Đã mất"]].map(([a, b]) => "<div><b>".concat(a, "</b><small>").concat(b, "</small></div>")).join("");
+    $("genbars").innerHTML = [...gens].sort((a, b) => a[0] - b[0]).map(([g, n]) => "<div><span>Đời ".concat(g, '</span><i style="width:').concat(n / mx * 70, '%"></i>').concat(n, "</div>")).join("");
+    if (document.activeElement !== $("famName")) $("famName").value = meta.title || "";
+  }, openPerson2 = function(id) {
+    const p = P.get(id);
+    if (!p) return;
+    st.sheet = { k: "p", id };
+    const par = (p.parents || []).map((x) => P.get(x)).filter(Boolean), sp = (p.spouses || []).map((x) => P.get(x)).filter(Boolean), ch = kidsOfCouple(id).filter((c) => (c.parents || []).includes(id));
+    const sib = par.length ? all().filter((x) => x.id !== id && (x.parents || []).some((i) => p.parents.includes(i))).sort(byBirth2) : [];
+    const ld = p.deceased && lunarDeath2(p);
+    const kv = [["Đời thứ", GEN.get(id)], ["Tên khác", p.other], ["Giới tính", bg(p.gender, "Nam", "Nữ", "Khác")], ["Con thứ", p.order], ["Ngày sinh", dmy(p.bd, p.bm, p.by)], p.deceased ? ["Ngày mất", dmy(p.dd, p.dm, p.dy) || "Không rõ"] : null, ld ? ["Ngày giỗ", "".concat(ld[0], "/").concat(ld[1], " âm lịch")] : null, ["An táng", p.burial], ["Nghề nghiệp", p.job], ["Nơi ở", p.home], ["Điện thoại", p.phone], ["Ghi chú", p.note]].filter((x) => x && x[1]);
+    const grp = (t, l) => l.length ? "<h3>".concat(t, "</h3>") + l.map((x) => '<button class="row '.concat(esc(x.gender), '" data-open="').concat(esc(x.id), '"><span class="av">').concat(esc(initials(x.name)), "</span><div><b>").concat(esc(x.name), "</b><small>").concat(esc(yrs(x)), "</small></div></button>")).join("") : "";
+    $("panel").innerHTML = '<div class="ph"><h2>'.concat(esc(p.name), '</h2><button class="x" data-close aria-label="Đóng">×</button></div>\n  <dl class="kv">').concat(kv.map(([a, b]) => "<dt>".concat(a, "</dt><dd>").concat(esc(b), "</dd>")).join(""), '</dl>\n  <div class="acts"><button class="btn" data-edit="').concat(esc(id), '">Sửa</button><button class="btn2" data-show="').concat(esc(id), '">Xem trên phả đồ</button><button class="btn2" data-kin="').concat(esc(id), '">Tìm danh xưng</button></div>\n  <div class="acts"><button class="linkb" data-addc="').concat(esc(id), '">+ Thêm con</button><button class="linkb" data-adds="').concat(esc(id), '">+ Thêm ').concat(bg(p.gender, "vợ", "chồng", "vợ/chồng"), "</button>").concat(par.length < 2 ? '<button class="linkb" data-addp="'.concat(esc(id), '">+ Thêm cha/mẹ</button>') : "", '</div>\n  <div class="rel">').concat(grp("Cha mẹ", par)).concat(grp(bg(p.gender, "Vợ", "Chồng", "Vợ/Chồng"), sp)).concat(grp("Anh chị em", sib)).concat(grp("Con", ch), '</div>\n  <div class="acts" style="margin-top:20px"><button class="linkb" style="color:var(--err)" data-del="').concat(esc(id), '">Xoá người này</button></div>');
+    $("sheet").classList.remove("hide");
+    $("panel").scrollTop = 0;
+    snap2();
+  }, openForm2 = function(d) {
+    st.sheet = { k: "f", d };
+    const people = all().sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    const opt = (sel, g) => '<option value="">— Không rõ —</option>' + people.filter((x) => x.id !== d.id && (!g || x.gender === g)).map((x) => '<option value="'.concat(esc(x.id), '"').concat(x.id === sel ? " selected" : "", ">").concat(esc(x.name), " · Đời ").concat(GEN.get(x.id), "</option>")).join("");
+    const par = d.parents || [], fa = par.find((x) => {
+      var _a2;
+      return ((_a2 = P.get(x)) == null ? void 0 : _a2.gender) === "male";
+    }) || "", mo = par.find((x) => x !== fa) || "";
+    const n = (v) => v != null ? v : "";
+    $("panel").innerHTML = '<div class="ph"><h2>'.concat(d.id && P.has(d.id) ? "Sửa thông tin" : "Thêm thành viên", '</h2><button class="x" data-close aria-label="Đóng">×</button></div>\n  <form class="f" id="pf">\n  <label>Họ và tên<input id="f-name" required value="').concat(esc(n(d.name)), '" autocomplete="off"></label>\n  <label>Tên khác (tên tự, tên thường gọi)<input id="f-other" value="').concat(esc(n(d.other)), '"></label>\n  <div class="seg" role="radiogroup" aria-label="Giới tính" style="margin:0">').concat([["male", "Nam"], ["female", "Nữ"], ["other", "Khác"]].map(([v, l]) => '<button type="button" data-g="'.concat(v, '" aria-pressed="').concat((d.gender || "male") === v, '">').concat(l, "</button>")).join(""), '</div>\n  <div class="duo"><label>Con thứ<input id="f-order" type="number" inputmode="numeric" min="1" value="').concat(esc(n(d.order)), '"></label><label class="chk" style="align-self:end;min-height:44px"><input type="checkbox" id="f-inlaw"').concat(d.inLaw ? " checked" : "", '>Là dâu / rể</label></div>\n  <label>Ngày sinh (dương lịch)<div class="trip"><input id="f-bd" type="number" inputmode="numeric" placeholder="Ngày" min="1" max="31" value="').concat(esc(n(d.bd)), '"><input id="f-bm" type="number" inputmode="numeric" placeholder="Tháng" min="1" max="12" value="').concat(esc(n(d.bm)), '"><input id="f-by" type="number" inputmode="numeric" placeholder="Năm" value="').concat(esc(n(d.by)), '"></div></label>\n  <label class="chk"><input type="checkbox" id="f-dead"').concat(d.deceased ? " checked" : "", '>Đã mất</label>\n  <div id="deadBox" class="f').concat(d.deceased ? "" : " hide", '">\n   <label>Ngày mất (dương lịch)<div class="trip"><input id="f-dd" type="number" inputmode="numeric" placeholder="Ngày" value="').concat(esc(n(d.dd)), '"><input id="f-dm" type="number" inputmode="numeric" placeholder="Tháng" value="').concat(esc(n(d.dm)), '"><input id="f-dy" type="number" inputmode="numeric" placeholder="Năm" value="').concat(esc(n(d.dy)), '"></div></label>\n   <label>Ngày giỗ (âm lịch)<div class="duo"><input id="f-ldd" type="number" inputmode="numeric" placeholder="Ngày" min="1" max="30" value="').concat(esc(n(d.ldd)), '"><input id="f-ldm" type="number" inputmode="numeric" placeholder="Tháng" min="1" max="12" value="').concat(esc(n(d.ldm)), '"></div><span class="hint">Để trống thì tự tính từ ngày mất dương lịch.</span></label>\n   <button type="button" class="linkb" id="calcL">Tính ngày âm từ ngày mất dương</button>\n   <label>Nơi an táng<input id="f-burial" value="').concat(esc(n(d.burial)), '"></label>\n  </div>\n  <div class="duo"><label>Cha<select id="f-fa">').concat(opt(fa, "male"), '</select></label><label>Mẹ<select id="f-mo">').concat(opt(mo, "female"), '</select></label></div>\n  <label>Vợ / chồng<div class="chips" id="spChips"></div><select id="f-sp">').concat('<option value="">+ Thêm vợ/chồng…</option>' + people.filter((x) => x.id !== d.id).map((x) => '<option value="'.concat(esc(x.id), '">').concat(esc(x.name), "</option>")).join(""), '</select></label>\n  <label>Nghề nghiệp<input id="f-job" value="').concat(esc(n(d.job)), '"></label>\n  <label>Nơi ở hiện tại<input id="f-home" value="').concat(esc(n(d.home)), '"></label>\n  <label>Điện thoại<input id="f-phone" type="tel" value="').concat(esc(n(d.phone)), '"></label>\n  <label>Ghi chú<textarea id="f-note" style="font:16px/1.5 Inter,sans-serif;min-height:90px">').concat(esc(n(d.note)), '</textarea></label>\n  <div class="acts" style="justify-content:flex-end"><button type="button" class="btn2" data-close>Huỷ</button><button class="btn" type="submit">Lưu</button></div>\n  </form>');
+    drawChips2();
+    $("sheet").classList.remove("hide");
+    $("panel").scrollTop = 0;
+    snap2();
+  }, drawChips2 = function() {
+    const d = st.sheet.d;
+    $("spChips").innerHTML = (d.spouses || []).filter((x) => P.has(x)).map((x) => "<span>".concat(esc(P.get(x).name), '<button type="button" data-unsp="').concat(esc(x), '" aria-label="Bỏ">×</button></span>')).join("");
+  }, readForm2 = function() {
+    const d = st.sheet.d;
+    for (const f of FIELDS) {
+      const v = $("f-" + f).value.trim();
+      d[f] = v === "" ? null : NUM.has(f) ? +v : v;
+    }
+    d.inLaw = $("f-inlaw").checked;
+    d.deceased = $("f-dead").checked;
+    d.parents = [$("f-fa").value, $("f-mo").value].filter(Boolean);
+    return d;
+  }, show2 = function(v) {
+    st.v = v;
+    document.querySelectorAll("main>.view").forEach((s) => s.classList.toggle("hide", s.id !== "v-" + v));
+    document.querySelectorAll("nav button").forEach((b) => b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    $("fab").classList.toggle("hide", v === "more" || v === "kin");
+    render2();
+    snap2();
+    if (v === "tree") centerTree2();
+  }, render2 = function() {
+    ({ tree: renderTree2, list: renderList2, kin: renderKin2, ev: renderEv2, more: renderMore2 })[st.v]();
+  }, refresh2 = function() {
+    var _a2;
+    computeGen2();
+    const n = P.size, g = new Set(GEN.values()).size;
+    $("title").firstChild.nodeValue = meta.title || "Gia phả dòng họ";
+    $("subtitle").textContent = loaded ? "".concat(n, " thành viên · ").concat(g, " đời") : "Đang tải…";
+    const smp = all().some((p) => p.sample), b = $("banner");
+    if (smp) {
+      b.innerHTML = 'Đây là dữ liệu mẫu để xem thử. <button id="clrSample">Xoá dữ liệu mẫu</button>';
+      b.classList.remove("hide");
+    } else b.classList.add("hide");
+    render2();
+    if (((_a2 = st.sheet) == null ? void 0 : _a2.k) === "p") P.has(st.sheet.id) ? openPerson2(st.sheet.id) : close();
+  }, snap2 = function() {
+    var _a2, _b2, _c2;
+    if (!snapOn) return;
+    try {
+      const s = __spreadValues({}, st);
+      if (((_a2 = s.sheet) == null ? void 0 : _a2.k) === "f" && $("pf")) s.sheet = { k: "f", d: __spreadValues({}, readForm2()) };
+      (_c2 = (_b2 = window.claude) == null ? void 0 : _b2.hot) == null ? void 0 : _c2.snapshot(() => s);
+    } catch (e) {
+    }
+  }, restore2 = function(sh) {
+    if (!sh) return;
+    if (sh.k === "p" && P.has(sh.id)) openPerson2(sh.id);
+    else if (sh.k === "f") openForm2(sh.d);
+  };
+  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
+  const TZ = 7, PI = Math.PI, DR = PI / 180, EPOCH = 2415021076998695e-9, SYN = 29.530588853;
+  const jdFromDate = (dd, mm, yy) => {
+    const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
+    let jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+    if (jd < 2299161) jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+    return jd;
+  };
+  const jdToDate = (jd) => {
+    let b, c;
+    if (jd > 2299160) {
+      const a = jd + 32044;
+      b = Math.floor((4 * a + 3) / 146097);
+      c = a - Math.floor(b * 146097 / 4);
+    } else {
+      b = 0;
+      c = jd + 32082;
+    }
+    const d = Math.floor((4 * c + 3) / 1461), e = c - Math.floor(1461 * d / 4), m = Math.floor((5 * e + 2) / 153);
+    return [e - Math.floor((153 * m + 2) / 5) + 1, m + 3 - 12 * Math.floor(m / 10), b * 100 + d - 4800 + Math.floor(m / 10)];
+  };
+  const nmDay = (k) => Math.floor(newMoon2(k) + 0.5 + TZ / 24);
+  const sunTerm = (d) => Math.floor(sunLong2(d - 0.5 - TZ / 24) / PI * 6);
+  const CAN = ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"], CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
+  const canChi = (y) => CAN[(y + 6) % 10] + " " + CHI[(y + 8) % 12];
+  const bg = (g, m, f, o) => g === "male" ? m : g === "female" ? f : o;
+  const ANC = ["", "Bố/Mẹ", "Ông/Bà", "Cụ", "Kỵ", "Sơ", "Tiệm", "Tiểu", "Di", "Diễn"], DES = ["", "Con", "Cháu", "Chắt", "Chít", "Chút", "Chét", "Chót", "Chẹt"];
+  const ancTitle = (d) => ANC[d] || "Tổ đời " + d;
+  const SIDE = { paternal: "nội", maternal: "ngoại", unknown: "nội/ngoại" };
+  const desTerm = (d) => DES[d] || "Cháu đời " + d;
+  const join = (...t) => [...new Set(t.flatMap((x) => x.split("/")))].join("/");
+  const ANC_G = /* @__PURE__ */ new Map();
+  for (let d = 2; d < ANC.length; d++) for (const s in SIDE) {
+    const fm = { male: ancTerm2(d, "male", s), female: ancTerm2(d, "female", s), other: ancTerm2(d, "other", s) };
+    for (const t of Object.values(fm)) ANC_G.set(t, fm);
+  }
+  const SIB = /* @__PURE__ */ new Map([["Anh trai", "Anh"], ["Chị gái", "Chị"], ["Em gái", "Em"], ["Em trai", "Em"], ["Anh/Em trai", "Anh/Em"], ["Chị/Em gái", "Chị/Em"], ["Anh/Chị", "Anh/Chị"], ["Em", "Em"], ["Anh/Chị/Em", "Anh/Chị/Em"]]);
+  const COU = /* @__PURE__ */ new Map([["Anh họ", "Anh"], ["Chị họ", "Chị"], ["Em họ", "Em"], ["Anh/Em họ", "Anh/Em"], ["Chị/Em họ", "Chị/Em"], ["Anh/Chị họ", "Anh/Chị"], ["Anh/Chị/Em họ", "Anh/Chị/Em"]]);
+  const G = (m, f, o = f + "/" + m) => ({ male: m, female: f, other: o }), K = (t) => G(t, t, t);
+  const COMMON = [...DES.filter(Boolean).map((t) => [t, G(t + " rể", t + " dâu")]), ["Cháu họ", G("Cháu rể (họ)", "Cháu dâu (họ)", "Cháu dâu/rể (họ)")], ["Em gái", G("Em rể", "Em dâu")], ["Em trai", G("Em rể", "Em dâu")], ["Em họ", G("Em rể (họ)", "Em dâu (họ)", "Em dâu/rể (họ)")], ["Chị họ", K("Anh rể (họ)")], ["Anh họ", K("Chị dâu (họ)")], ["Bác", G("Bác", "Bác gái")], ["Chú", K("Thím")], ["Chú họ", K("Thím họ")], ["Cô", K("Dượng")], ["Cậu", K("Mợ")], ["Dì", K("Dượng")], ["Bà Cô", K("Ông Dượng")], ["Ông Chú", K("Bà Thím")], ["Ông Bác", K("Bà Bác")], ["Bà Bác", K("Ông Bác")], ["Ông Cậu", K("Bà Mợ")], ["Bà Dì", K("Ông Dượng")], ["Cậu họ", K("Mợ họ")], ["Dì họ", K("Dượng họ")], ["Cô họ", K("Dượng họ")], ["Anh/Em họ", K("Chị/Em dâu (họ)")], ["Chị/Em họ", K("Anh/Em rể (họ)")], ["Bác/Chú", G("Bác/Dượng", "Bác gái/Thím", "Bác/Thím/Dượng")], ["Bác/Cô", G("Bác/Dượng", "Bác gái/Thím", "Bác/Thím/Dượng")], ["Bác/Chú họ", G("Bác/Dượng họ", "Bác gái/Thím họ", "Bác/Thím/Dượng họ")], ["Bác/Cô họ", G("Bác/Dượng họ", "Bác gái/Thím họ", "Bác/Thím/Dượng họ")], ["Em", G("Em rể", "Em dâu")], ["Anh/Chị", G("Anh rể", "Chị dâu")], ["Anh/Chị/Em", G("Anh/Em rể", "Chị/Em dâu", "Dâu/Rể")], ["Anh/Chị họ", G("Anh rể (họ)", "Chị dâu (họ)", "Chị dâu/Anh rể (họ)")], ["Anh/Chị/Em họ", G("Anh/Em rể (họ)", "Chị/Em dâu (họ)", "Dâu/Rể (họ)")], ["Chú/Cô", G("Dượng", "Thím")], ["Bác/Chú/Cô", G("Bác/Dượng", "Bác gái/Thím", "Bác/Thím/Dượng")], ["Cậu/Dì", G("Dượng", "Mợ")], ["Chú/Cô họ", G("Dượng họ", "Thím họ", "Thím/Dượng họ")], ["Bác/Chú/Cô họ", G("Bác/Dượng họ", "Bác gái/Thím họ", "Bác/Thím/Dượng họ")], ["Cậu/Dì họ", G("Dượng họ", "Mợ họ", "Mợ/Dượng họ")]];
+  const SIBX = [["Anh trai", G("Anh rể", "Chị dâu")], ["Chị gái", G("Anh rể", "Chị dâu")], ["Anh/Em trai", G("Anh/Em rể", "Chị/Em dâu", "Dâu/Rể")], ["Chị/Em gái", G("Anh/Em rể", "Chị/Em dâu", "Dâu/Rể")]];
+  const BY_REL = new Map([...COMMON, ...SIBX, ["Bác họ", K("Bác họ")]]), SP_REL = new Map([...COMMON, ...SIBX, ["Bác họ", G("Bác trai họ", "Bác gái họ", "Bác gái/trai họ")]]);
+  const look = (tb, t, g) => {
+    const e = tb.get(t);
+    return e ? e[g] : bg(g, "Chồng", "Vợ", "Vợ/Chồng") + " của " + t;
+  };
+  const sideOf = (p) => p.gender === "male" ? "paternal" : p.gender === "female" ? "maternal" : "unknown";
+  const sibT = (g, r) => r === "older" ? bg(g, "Anh trai", "Chị gái", "Anh/Chị") : r === "younger" ? bg(g, "Em trai", "Em gái", "Em") : bg(g, "Anh/Em trai", "Chị/Em gái", "Anh/Chị/Em");
+  const $ = (i) => document.getElementById(i);
+  const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  let P = /* @__PURE__ */ new Map(), meta = {}, db = null, local = false, loaded = false;
+  const st = { v: "tree", root: "", zoom: 0.7, collapsed: [], q: "", kA: "", kB: "", ef: "all", sheet: null };
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 16);
+  const SAMPLE = [
+    { id: "s1", name: "Nguyễn Văn Thành", gender: "male", by: 1902, deceased: true, dy: 1978, dm: 3, dd: 12, ldd: 5, ldm: 2, burial: "Nghĩa trang làng", spouses: ["s2"], parents: [], sample: true },
+    { id: "s2", name: "Trần Thị Lành", gender: "female", by: 1906, deceased: true, dy: 1985, ldd: 20, ldm: 9, inLaw: true, spouses: ["s1"], parents: [], sample: true },
+    { id: "s3", name: "Nguyễn Văn Phúc", gender: "male", by: 1928, order: 1, deceased: true, dy: 2004, ldd: 14, ldm: 7, spouses: ["s4"], parents: ["s1", "s2"], sample: true },
+    { id: "s4", name: "Lê Thị Hoa", gender: "female", by: 1932, inLaw: true, deceased: true, dy: 2012, ldd: 3, ldm: 11, spouses: ["s3"], parents: [], sample: true },
+    { id: "s5", name: "Nguyễn Thị Mai", gender: "female", by: 1933, order: 2, deceased: true, dy: 2019, ldd: 27, ldm: 12, spouses: [], parents: ["s1", "s2"], sample: true },
+    { id: "s6", name: "Nguyễn Văn Lộc", gender: "male", by: 1937, order: 3, spouses: ["s7"], parents: ["s1", "s2"], sample: true },
+    { id: "s7", name: "Phạm Thị Thu", gender: "female", by: 1941, inLaw: true, spouses: ["s6"], parents: [], sample: true },
+    { id: "s8", name: "Nguyễn Văn Hùng", gender: "male", by: 1955, bm: 4, bd: 18, order: 1, spouses: ["s9"], parents: ["s3", "s4"], sample: true },
+    { id: "s9", name: "Đỗ Thị Hạnh", gender: "female", by: 1958, inLaw: true, spouses: ["s8"], parents: [], sample: true },
+    { id: "s10", name: "Nguyễn Thị Lan", gender: "female", by: 1960, bm: 1, bd: 2, order: 2, spouses: [], parents: ["s3", "s4"], sample: true },
+    { id: "s11", name: "Nguyễn Văn Dũng", gender: "male", by: 1966, bm: 9, bd: 9, order: 1, spouses: [], parents: ["s6", "s7"], sample: true },
+    { id: "s12", name: "Nguyễn Minh Anh", gender: "male", by: 1985, bm: 12, bd: 28, order: 1, spouses: [], parents: ["s8", "s9"], sample: true },
+    { id: "s13", name: "Nguyễn Thu Trang", gender: "female", by: 1989, bm: 1, bd: 15, order: 2, spouses: [], parents: ["s8", "s9"], sample: true },
+    { id: "s14", name: "Nguyễn Gia Bảo", gender: "male", by: 2015, bm: 6, bd: 1, spouses: [], parents: ["s12"], sample: true }
+  ];
+  const LS = "giapha-data";
+  async function put(p) {
+    const _a2 = p, { id } = _a2, rest = __objRest(_a2, ["id"]);
+    if (local) {
+      P.set(id, __spreadValues({}, p));
+      saveLocal2();
+      refresh2();
+      return;
+    }
+    await db.doc("people/" + id).set(rest);
+  }
+  async function del(id) {
+    if (local) {
+      P.delete(id);
+      saveLocal2();
+      refresh2();
+      return;
+    }
+    await db.doc("people/" + id).delete();
+  }
+  const toast = (m) => {
+    const t = $("toast");
+    t.textContent = m;
+    t.classList.remove("hide");
+    clearTimeout(toast.h);
+    toast.h = setTimeout(() => t.classList.add("hide"), 3200);
+  };
+  const ask = (m) => new Promise((r) => {
+    $("dlgMsg").textContent = m;
+    $("dlg").classList.remove("hide");
+    $("dlgYes").onclick = () => {
+      $("dlg").classList.add("hide");
+      r(true);
+    };
+    $("dlgNo").onclick = () => {
+      $("dlg").classList.add("hide");
+      r(false);
+    };
+  });
+  const all = () => [...P.values()];
+  const kidsOfCouple = (id) => {
+    const p = P.get(id);
+    const s = /* @__PURE__ */ new Set([id, ...(p == null ? void 0 : p.spouses) || []]);
+    return all().filter((c) => (c.parents || []).some((x) => s.has(x))).sort(byBirth2);
+  };
+  let GEN = /* @__PURE__ */ new Map();
+  const descCount = (id) => {
+    const seen = /* @__PURE__ */ new Set();
+    const go = (i) => {
+      for (const c of kidsOfCouple(i)) if (!seen.has(c.id)) {
+        seen.add(c.id);
+        go(c.id);
+      }
+    };
+    go(id);
+    return seen.size;
+  };
+  const initials = (n) => {
+    var _a2;
+    const w = String(n).trim().split(/\s+/);
+    return (w.length > 1 ? w[w.length - 2][0] + w[w.length - 1][0] : ((_a2 = w[0]) == null ? void 0 : _a2[0]) || "?").toUpperCase();
+  };
+  const yrs = (p) => p.deceased ? "".concat(p.by || "?", " – ").concat(p.dy || "?") : p.by ? "Sinh " + p.by : "";
+  const dmy = (d, m, y) => [d, m, y].filter((x) => x).map((x, i, a) => a.length > 1 && i < a.length - 1 ? String(x).padStart(2, "0") : x).join("/");
+  const close = () => {
+    $("sheet").classList.add("hide");
+    st.sheet = null;
+    snap2();
+  };
+  const FIELDS = ["name", "other", "order", "bd", "bm", "by", "dd", "dm", "dy", "ldd", "ldm", "burial", "job", "home", "phone", "note"], NUM = /* @__PURE__ */ new Set(["order", "bd", "bm", "by", "dd", "dm", "dy", "ldd", "ldm"]);
+  async function saveForm() {
+    var _a2;
+    const d = readForm2();
+    if (!d.name) {
+      toast("Cần nhập họ tên");
+      return;
+    }
+    const bad = (v, a, b) => v != null && (v < a || v > b || !Number.isInteger(v));
+    if (bad(d.bd, 1, 31) || bad(d.bm, 1, 12) || bad(d.dd, 1, 31) || bad(d.dm, 1, 12) || bad(d.ldd, 1, 30) || bad(d.ldm, 1, 12)) {
+      toast("Ngày hoặc tháng chưa hợp lệ");
+      return;
+    }
+    const isNew = !d.id || !P.has(d.id);
+    if (!d.id) d.id = uid();
+    const old = P.get(d.id);
+    const link = d._linkChild;
+    delete d._linkChild;
+    const rec = {};
+    for (const k of ["id", "name", "other", "gender", "order", "bd", "bm", "by", "deceased", "dd", "dm", "dy", "ldd", "ldm", "burial", "job", "home", "phone", "note", "inLaw", "parents", "spouses"]) rec[k] = (_a2 = d[k]) != null ? _a2 : k === "parents" || k === "spouses" ? [] : k === "deceased" || k === "inLaw" ? false : null;
+    if (old == null ? void 0 : old.sample) rec.sample = true;
+    if (!rec.deceased) {
+      for (const k of ["dd", "dm", "dy", "ldd", "ldm", "burial"]) rec[k] = null;
+    }
+    try {
+      await put(rec);
+      const was = new Set((old == null ? void 0 : old.spouses) || []), now = new Set(rec.spouses);
+      for (const s of now) if (!was.has(s)) {
+        const o = P.get(s);
+        if (o && !(o.spouses || []).includes(rec.id)) await put(__spreadProps(__spreadValues({}, o), { spouses: [...o.spouses || [], rec.id] }));
+      }
+      for (const s of was) if (!now.has(s)) {
+        const o = P.get(s);
+        if (o) await put(__spreadProps(__spreadValues({}, o), { spouses: (o.spouses || []).filter((x) => x !== rec.id) }));
+      }
+      if (link) {
+        const c = P.get(link);
+        if (c && !(c.parents || []).includes(rec.id)) await put(__spreadProps(__spreadValues({}, c), { parents: [...c.parents || [], rec.id].slice(-2) }));
+      }
+      toast(isNew ? "Đã thêm " + rec.name : "Đã lưu");
+      openPerson2(rec.id);
+    } catch (e) {
+      toast("Không lưu được: " + ((e == null ? void 0 : e.message) || "lỗi"));
+    }
+  }
+  async function removePerson(id) {
+    const p = P.get(id);
+    if (!p) return;
+    if (!await ask("Xoá ".concat(p.name, " khỏi gia phả? Các liên kết cha mẹ, vợ chồng với người này cũng bị gỡ. Không thể hoàn tác."))) return;
+    try {
+      for (const o of all()) {
+        if (o.id === id) continue;
+        const pa = (o.parents || []).includes(id), sp = (o.spouses || []).includes(id);
+        if (pa || sp) await put(__spreadProps(__spreadValues({}, o), { parents: (o.parents || []).filter((x) => x !== id), spouses: (o.spouses || []).filter((x) => x !== id) }));
+      }
+      await del(id);
+      close();
+      toast("Đã xoá " + p.name);
+    } catch (e) {
+      toast("Không xoá được: " + ((e == null ? void 0 : e.message) || "lỗi"));
+    }
+  }
+  let snapOn = false;
+  document.addEventListener("click", async (e) => {
+    var _a2;
+    const t = e.target.closest("button");
+    if (!t) return;
+    const ds = t.dataset;
+    if (ds.v) return show2(ds.v);
+    if (ds.open) return openPerson2(ds.open);
+    if (t.hasAttribute("data-close")) return close();
+    if (ds.tog) {
+      const c = new Set(st.collapsed);
+      c.has(ds.tog) ? c.delete(ds.tog) : c.add(ds.tog);
+      st.collapsed = [...c];
+      renderTree2();
+      snap2();
+      return;
+    }
+    if (ds.add) return openForm2({ gender: "male", parents: [], spouses: [] });
+    if (ds.edit) return openForm2(JSON.parse(JSON.stringify(P.get(ds.edit))));
+    if (ds.addc) {
+      const p = P.get(ds.addc);
+      const sp = (p.spouses || []).filter((x) => P.has(x));
+      return openForm2({ gender: "male", parents: [p.id, ...sp.length === 1 ? sp : []], spouses: [] });
+    }
+    if (ds.adds) {
+      const p = P.get(ds.adds);
+      return openForm2({ gender: p.gender === "male" ? "female" : "male", inLaw: true, parents: [], spouses: [p.id] });
+    }
+    if (ds.addp) {
+      const p = P.get(ds.addp);
+      const hasF = (p.parents || []).some((x) => {
+        var _a3;
+        return ((_a3 = P.get(x)) == null ? void 0 : _a3.gender) === "male";
+      });
+      return openForm2({ gender: hasF ? "female" : "male", parents: [], spouses: (p.parents || []).filter((x) => P.has(x)), _linkChild: p.id });
+    }
+    if (ds.show) {
+      close();
+      st.root = ((_a2 = roots2().find((r) => {
+        let s = /* @__PURE__ */ new Set();
+        const go = (i) => {
+          if (i === ds.show) return true;
+          for (const c of kidsOfCouple(i)) {
+            if (s.has(c.id)) continue;
+            s.add(c.id);
+            if (c.id === ds.show || (c.spouses || []).includes(ds.show) || go(c.id)) return true;
+          }
+          return false;
+        };
+        return r.p.id === ds.show || (r.p.spouses || []).includes(ds.show) || go(r.p.id);
+      })) == null ? void 0 : _a2.p.id) || ds.show;
+      st.collapsed = [];
+      show2("tree");
+      centerTree2(ds.show);
+      return;
+    }
+    if (ds.kin) {
+      close();
+      st.kA = ds.kin;
+      show2("kin");
+      return;
+    }
+    if (ds.del) return removePerson(ds.del);
+    if (ds.g) {
+      st.sheet.d.gender = ds.g;
+      document.querySelectorAll("[data-g]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.g === ds.g));
+      return;
+    }
+    if (ds.unsp) {
+      st.sheet.d.spouses = st.sheet.d.spouses.filter((x) => x !== ds.unsp);
+      drawChips2();
+      return;
+    }
+    if (ds.f) {
+      st.ef = ds.f;
+      renderEv2();
+      snap2();
+      return;
+    }
+    if (t.id === "calcL") {
+      const d = +$("f-dd").value, m = +$("f-dm").value, y = +$("f-dy").value;
+      if (!d || !m || !y) {
+        toast("Cần đủ ngày, tháng, năm mất dương lịch");
+        return;
+      }
+      const l = solar2lunar2(d, m, y);
+      $("f-ldd").value = l.day;
+      $("f-ldm").value = l.month;
+      toast("Ngày ".concat(l.day, "/").concat(l.month).concat(l.leap ? " (nhuận)" : "", " âm lịch năm ").concat(canChi(l.year)));
+      return;
+    }
+    if (t.id === "zIn" || t.id === "zOut") {
+      st.zoom = Math.min(1.6, Math.max(0.35, +(st.zoom + (t.id === "zIn" ? 0.15 : -0.15)).toFixed(2)));
+      $("tree").style.zoom = st.zoom;
+      snap2();
+      return;
+    }
+    if (t.id === "kSwap") {
+      [st.kA, st.kB] = [st.kB, st.kA];
+      renderKin2();
+      snap2();
+      return;
+    }
+    if (t.id === "clrSample") {
+      if (!await ask("Xoá toàn bộ dữ liệu mẫu? Những người anh tự thêm vẫn được giữ.")) return;
+      const ids = new Set(all().filter((p) => p.sample).map((p) => p.id));
+      try {
+        for (const o of all()) if (!ids.has(o.id) && ((o.parents || []).some((x) => ids.has(x)) || (o.spouses || []).some((x) => ids.has(x)))) await put(__spreadProps(__spreadValues({}, o), { parents: o.parents.filter((x) => !ids.has(x)), spouses: o.spouses.filter((x) => !ids.has(x)) }));
+        for (const id of ids) await del(id);
+        toast("Đã xoá dữ liệu mẫu");
+      } catch (e2) {
+        toast("Không xoá được: " + ((e2 == null ? void 0 : e2.message) || "lỗi"));
+      }
+      return;
+    }
+    if (t.id === "saveName") {
+      const v = $("famName").value.trim();
+      meta.title = v;
+      try {
+        if (!local) await db.doc("meta/info").set({ title: v });
+        else saveLocal2();
+        refresh2();
+        toast("Đã lưu tên");
+      } catch (e2) {
+        toast("Không lưu được");
+      }
+      return;
+    }
+    if (t.id === "bkMake") {
+      $("bk").value = JSON.stringify({ app: "giapha", version: 1, title: meta.title || "", people: all() }, null, 1);
+      return;
+    }
+    if (t.id === "bkCopy") {
+      if (!$("bk").value) $("bk").value = JSON.stringify({ app: "giapha", version: 1, title: meta.title || "", people: all() }, null, 1);
+      try {
+        await navigator.clipboard.writeText($("bk").value);
+        toast("Đã chép");
+      } catch (e2) {
+        $("bk").select();
+        toast("Hãy chọn và chép thủ công");
+      }
+      return;
+    }
+    if (t.id === "bkLoad") {
+      let j;
+      try {
+        j = JSON.parse($("bk").value);
+      } catch (e2) {
+        toast("Nội dung không phải JSON hợp lệ");
+        return;
+      }
+      const ppl = Array.isArray(j) ? j : j.people;
+      if (!Array.isArray(ppl) || ppl.some((p) => !p.id || !p.name)) {
+        toast("Không thấy danh sách thành viên hợp lệ");
+        return;
+      }
+      if (!await ask("Thay toàn bộ gia phả hiện tại (".concat(P.size, " người) bằng ").concat(ppl.length, " người trong bản sao lưu?"))) return;
+      try {
+        const keep = new Set(ppl.map((p) => String(p.id)));
+        for (const id of [...P.keys()]) if (!keep.has(id)) await del(id);
+        for (const p of ppl) await put(__spreadProps(__spreadValues({}, p), { id: String(p.id).replace(/\//g, "_"), parents: p.parents || [], spouses: p.spouses || [] }));
+        if (j.title != null) {
+          meta.title = j.title;
+          if (!local) await db.doc("meta/info").set({ title: j.title });
+          else saveLocal2();
+        }
+        toast("Đã phục hồi");
+      } catch (e2) {
+        toast("Phục hồi lỗi: " + ((e2 == null ? void 0 : e2.message) || ""));
+      }
+      return;
+    }
+  });
+  $("title").addEventListener("click", () => show2("more"));
+  $("fab").onclick = () => openForm2({ gender: "male", parents: [], spouses: [] });
+  $("rootSel").onchange = (e) => {
+    st.root = e.target.value;
+    st.collapsed = [];
+    renderTree2();
+    centerTree2();
+    snap2();
+  };
+  $("q").oninput = (e) => {
+    st.q = e.target.value;
+    renderList2();
+    snap2();
+  };
+  $("kA").onchange = (e) => {
+    st.kA = e.target.value;
+    renderKin2();
+    snap2();
+  };
+  $("kB").onchange = (e) => {
+    st.kB = e.target.value;
+    renderKin2();
+    snap2();
+  };
+  $("sheet").addEventListener("click", (e) => {
+    if (e.target.id === "sheet") close();
+  });
+  document.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveForm();
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target.id === "f-dead") $("deadBox").classList.toggle("hide", !e.target.checked);
+    if (e.target.id === "f-sp" && e.target.value) {
+      const d = st.sheet.d;
+      d.spouses = [.../* @__PURE__ */ new Set([...d.spouses || [], e.target.value])];
+      e.target.value = "";
+      drawChips2();
+    }
+  });
+  document.addEventListener("input", () => {
+    var _a2;
+    if (((_a2 = st.sheet) == null ? void 0 : _a2.k) === "f") snap2();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("sheet").classList.contains("hide")) close();
+  });
+  addEventListener("claude:export", (e) => e.detail.setRows("#mlist", all().map((p) => {
+    var _a2, _b2;
+    return { "Họ tên": p.name, "Đời": GEN.get(p.id), "Giới tính": bg(p.gender, "Nam", "Nữ", "Khác"), "Năm sinh": (_a2 = p.by) != null ? _a2 : "", "Năm mất": (_b2 = p.dy) != null ? _b2 : "", "Cha mẹ": (p.parents || []).map((x) => {
+      var _a3;
+      return (_a3 = P.get(x)) == null ? void 0 : _a3.name;
+    }).filter(Boolean).join(", "), "Vợ/chồng": (p.spouses || []).map((x) => {
+      var _a3;
+      return (_a3 = P.get(x)) == null ? void 0 : _a3.name;
+    }).filter(Boolean).join(", ") };
+  })));
+  async function start(saved) {
+    var _a2, _b2;
+    Object.assign(st, saved || {});
+    const sh = st.sheet;
+    st.sheet = null;
+    snapOn = true;
+    show2(st.v);
+    const timer = setTimeout(() => {
+      if (!loaded) $("subtitle").textContent = "Kết nối chậm, đang thử lại…";
+    }, 1e4);
+    try {
+      db = await ((_b2 = (_a2 = window.claude) == null ? void 0 : _a2.use) == null ? void 0 : _b2.call(_a2, "db"));
+    } catch (e) {
+      db = null;
+    }
+    if (!db) {
+      local = true;
+      loaded = true;
+      clearTimeout(timer);
+      let sv = null;
+      try {
+        sv = JSON.parse(localStorage.getItem(LS) || "null");
+      } catch (e) {
+      }
+      if (sv && Array.isArray(sv.people)) {
+        meta.title = sv.title || "";
+        P = new Map(sv.people.map((p) => [p.id, p]));
+      } else {
+        P = new Map(SAMPLE.map((p) => [p.id, __spreadValues({}, p)]));
+        saveLocal2();
+      }
+      refresh2();
+      if (st.v === "tree") centerTree2();
+      restore2(sh);
+      return;
+    }
+    let first = true;
+    db.collection("people").onSnapshot((s) => {
+      clearTimeout(timer);
+      P = new Map(s.docs.map((d) => [d.id, __spreadProps(__spreadValues({}, d.data()), { id: d.id })]));
+      loaded = true;
+      refresh2();
+      if (first) {
+        first = false;
+        if (st.v === "tree") centerTree2();
+        restore2(sh);
+      }
+    }, (err) => {
+      clearTimeout(timer);
+      $("subtitle").textContent = "Không tải được dữ liệu";
+      toast("Lỗi tải: " + ((err == null ? void 0 : err.message) || ""));
+    });
+    db.doc("meta/info").onSnapshot((s) => {
+      meta = s.exists ? __spreadValues({}, s.data()) : {};
+      refresh2();
+    }, () => {
+    });
+  }
+  ((_b = (_a = window.claude) == null ? void 0 : _a.hot) == null ? void 0 : _b.ready) ? window.claude.hot.ready(start) : start((_e = (_d = (_c = window.claude) == null ? void 0 : _c.hot) == null ? void 0 : _d.data) != null ? _e : {});
+}
+</script>
+</body>
+</html>
