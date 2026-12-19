@@ -11,7 +11,8 @@
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&text=%E5%AE%B6%E8%AD%9C&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#fafaf9;--card:#fff;--ink:#1c1917;--mut:#57534e;--line:#e7e5e4;--acc:#b45309;--accbg:#fef3c7;--m:#1e40af;--mbg:#dbeafe;--f:#be185d;--fbg:#fce7f3;--err:#dc2626;--top:#1c1917}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14110f;--card:#1f1b18;--ink:#f5f5f4;--mut:#a8a29e;--line:#3a3430;--acc:#f59e0b;--accbg:#3b2a0c;--m:#93c5fd;--mbg:#172554;--f:#f9a8d4;--fbg:#4a1530}}
@@ -265,22 +266,20 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .pp div{display:grid;grid-template-columns:28mm 1fr;gap:0 3mm;font-size:10pt}.pp div span:nth-child(odd){color:#666}
 .pb.one .pp{border:0}.pb.one .pp h3{font:600 22pt "Playfair Display",serif;margin-bottom:4mm}.pb.one .pp div{font-size:12pt;grid-template-columns:38mm 1fr;row-gap:2mm}
 .pt .tree{padding:0;width:max-content;margin:0 auto}.pt .tog{display:none!important}
-.a3{position:relative;overflow:hidden;background:#f3ead6;color:#3b2412;font-family:"Playfair Display",Georgia,serif;break-after:avoid;page-break-after:avoid}
+.a3{position:relative;overflow:hidden;background:#f4ecd8;color:#2b1a10;font-family:"Noto Serif",Georgia,serif;break-after:avoid;page-break-after:avoid}
 .a3 .art{position:absolute;top:0;left:0;width:100%;height:100%}
-.a3 .hd{position:absolute;left:0;right:0;text-align:center}
-.a3 .hd h1{font:700 30pt/1.1 "Playfair Display",Georgia,serif;letter-spacing:.06em;color:#7a1a14;margin:0}
-.a3 .hd .s1{font:italic 13pt Georgia,serif;color:#6b4a2a;margin:2mm 0 0}
-.a3 .hd .s2{font:10pt Inter,sans-serif;color:#7a5a3a;margin:1.5mm 0 0}
-.a3 .ft{position:absolute;left:0;right:0;text-align:center;font:9pt Inter,sans-serif;color:#8a6a4a}
 .a3 .box{position:absolute;display:flex;align-items:center;justify-content:center}
-.a3 .tree{--line:#8b5a2b;--card:#fbf4e2;--mut:#7a5a3a;--ink:#3b2412;--acc:#7a1a14;padding:0;width:max-content}
+.a3 .tree{--line:#8a6a3a;--card:#fbf6ea;--mut:#6b4a2a;--ink:#2b1a10;--acc:#7b1113;padding:0;width:max-content}
+.a3 .tree ul{padding-top:26px}.a3 .tree>ul{padding-top:0}.a3 .tree li{padding-top:26px}.a3 .tree>ul>li{padding-top:0}
+.a3 .tree li::before,.a3 .tree li::after{height:26px;border-color:#8a6a3a}.a3 .tree ul ul::before{height:26px;border-color:#8a6a3a}
 .a3 .tog{display:none!important}
-.a3 .couple{background:#fbf4e2;border:1px solid #b08a4a;box-shadow:inset 0 0 0 2px #fbf4e2,inset 0 0 0 3px #d9c39a}
-.a3 .pc b{font-family:"Playfair Display",Georgia,serif;color:#3b2412}
-.a3 .pc .av{background:#eadcbe!important;color:#5a3a1a!important;filter:none!important;opacity:1!important;border:1px solid #c8a96a}
-.a3 .pc.female .av{background:#f1ddd2!important;color:#7a1a14!important}
-.a3 .gen{color:#7a1a14;font-family:"Playfair Display",Georgia,serif}
-.a3 .amp{color:#9a3a2a}
+.a3 .couple{background:#fbf6ea;border:1px solid #9c7a3c;border-radius:2px;box-shadow:inset 0 0 0 2px #fbf6ea,inset 0 0 0 2.7px #d4bd8a;padding:3px;gap:0}
+.a3 .pc{width:122px;padding:10px 6px 9px;border-radius:0}
+.a3 .pc .av{display:none}
+.a3 .pc b{font:700 13.5px/1.28 "Noto Serif",Georgia,serif;color:#2b1a10}
+.a3 .pc span{font:11.5px/1.3 "Noto Serif",Georgia,serif;color:#6b4a2a;margin-top:3px}
+.a3 .amp{font-size:0;width:1px;align-self:stretch;background:#c9a96a;margin:9px 0}
+.a3 .gen{font:700 11px "Noto Serif",Georgia,serif;color:#7b1113;letter-spacing:.03em;margin-bottom:5px}
 .a3 .pc.hit{outline:0}
 @media print{
  :root:not(.x){--bg:#fff;--card:#fff;--ink:#1c1917;--mut:#57534e;--line:#a8a29e;--acc:#b45309;--accbg:#fef3c7;--m:#1e40af;--mbg:#dbeafe;--f:#be185d;--fbg:#fce7f3}
@@ -743,29 +742,81 @@ var _a, _b, _c, _d, _e;
     } catch (e) {
       toast("Máy này chưa hỗ trợ in");
     }
-  }, sheetArt2 = function(Wm, Hm) {
-    const W = Wm * MM, H = Hm * MM, o = 9 * MM, b = 8 * MM, i = o + b, wm = Math.min(W, H) * 0.62, dw = (Wm > 300 ? 105 : 82) * MM;
-    return '<svg class="art" viewBox="0 0 '.concat(W, " ").concat(H, '" preserveAspectRatio="none">').concat(LY_DEFS, '\n  <g opacity=".07"><use href="#lyd" x="').concat(W / 2 - wm * 0.62, '" y="').concat(H * 0.5 - wm * 0.34, '" width="').concat(wm * 1.24, '" height="').concat(wm * 0.37, '"/><use href="#lac" x="').concat(W / 2 - wm * 0.38, '" y="').concat(H * 0.5 + wm * 0.02, '" width="').concat(wm * 0.76, '" height="').concat(wm * 0.46, '"/>\n  <text x="').concat(W / 2, '" y="').concat(H - i - 16 * MM, '" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="700" font-size="').concat((W - 2 * i - 30 * MM) / 13, '" letter-spacing="').concat((W - 2 * i - 30 * MM) / 90, '" fill="#6b3a1e">CON RỒNG CHÁU TIÊN</text></g>\n  <rect x="').concat(o, '" y="').concat(o, '" width="').concat(W - 2 * o, '" height="').concat(H - 2 * o, '" fill="none" stroke="#7a1a14" stroke-width="3"/>\n  <path d="M').concat(o + 3, " ").concat(o + 3, "H").concat(W - o - 3, "V").concat(H - o - 3, "H").concat(o + 3, "ZM").concat(i - 2, " ").concat(i - 2, "V").concat(H - i + 2, "H").concat(W - i + 2, "V").concat(i - 2, 'Z" fill="url(#hv)" fill-rule="evenodd" opacity=".85"/>\n  <rect x="').concat(i, '" y="').concat(i, '" width="').concat(W - 2 * i, '" height="').concat(H - 2 * i, '" fill="none" stroke="#7a1a14" stroke-width="1.6"/>\n  <rect x="').concat(i + 2.2 * MM, '" y="').concat(i + 2.2 * MM, '" width="').concat(W - 2 * i - 4.4 * MM, '" height="').concat(H - 2 * i - 4.4 * MM, '" fill="none" stroke="#b08a4a" stroke-width=".8"/>\n  ').concat([[i + 3 * MM, i + 3 * MM, 1, 1], [W - i - 3 * MM, i + 3 * MM, -1, 1], [i + 3 * MM, H - i - 3 * MM, 1, -1], [W - i - 3 * MM, H - i - 3 * MM, -1, -1]].map(([x, y, sx, sy]) => '<use href="#may" width="'.concat(16 * MM, '" height="').concat(16 * MM, '" transform="translate(').concat(x, " ").concat(y, ") scale(").concat(sx, " ").concat(sy, ')"/>')).join(""), '\n  <use href="#lyd" x="').concat(W / 2 - 9 * MM - dw, '" y="').concat(i + 4 * MM, '" width="').concat(dw, '" height="').concat(dw * 0.3, '"/>\n  <use href="#lyd" width="').concat(dw, '" height="').concat(dw * 0.3, '" transform="translate(').concat(W / 2 + 9 * MM + dw, " ").concat(i + 4 * MM, ') scale(-1 1)"/>\n  <use href="#ngoc" x="').concat(W / 2 - 8 * MM, '" y="').concat(i + 4 * MM + dw * 0.15 - 8 * MM, '" width="').concat(16 * MM, '" height="').concat(16 * MM, '"/>\n  </svg>');
+  }, drum2 = function(cx, cy, R) {
+    const c = (r, w) => '<circle cx="'.concat(cx, '" cy="').concat(cy, '" r="').concat((r * R).toFixed(2), '" fill="none" stroke="').concat(RED, '" stroke-width="').concat(w || 0.5, '"/>'), pt = (r, a) => [cx + r * R * Math.cos(a), cy + r * R * Math.sin(a)];
+    let g = "";
+    const n = 14;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 2 * Math.PI - Math.PI / 2, [x1, y1] = pt(0.26, a), [x2, y2] = pt(0.06, a - 0.13), [x3, y3] = pt(0.06, a + 0.13);
+      g += '<path d="M'.concat(x1, " ").concat(y1, "L").concat(x2, " ").concat(y2, "L").concat(x3, " ").concat(y3, 'Z" fill="').concat(RED, '"/>');
+    }
+    g += c(0.28, 0.6) + c(0.3) + c(0.36);
+    for (let k = 0; k < 72; k++) {
+      const a = k / 72 * 2 * Math.PI, [x1, y1] = pt(0.305, a), [x2, y2] = pt(0.355, a);
+      g += '<path d="M'.concat(x1, " ").concat(y1, "L").concat(x2, " ").concat(y2, '" stroke="').concat(RED, '" stroke-width=".35"/>');
+    }
+    for (let k = 0; k < 28; k++) {
+      const [x, y] = pt(0.41, k / 28 * 2 * Math.PI);
+      g += '<circle cx="'.concat(x, '" cy="').concat(y, '" r="').concat((0.035 * R).toFixed(2), '" fill="none" stroke="').concat(RED, '" stroke-width=".45"/><circle cx="').concat(x, '" cy="').concat(y, '" r="').concat((8e-3 * R).toFixed(2), '" fill="').concat(RED, '"/>');
+    }
+    g += c(0.46) + c(0.48);
+    const tr = 0.555;
+    g += '<path id="dring" d="M'.concat(cx - tr * R, " ").concat(cy, "a").concat(tr * R, " ").concat(tr * R, " 0 1 1 ").concat(2 * tr * R, " 0a").concat(tr * R, " ").concat(tr * R, " 0 1 1 ").concat(-2 * tr * R, ' 0" fill="none"/><text font-family="Noto Serif,Georgia,serif" font-weight="700" font-size="').concat((0.05 * R).toFixed(2), '" letter-spacing="').concat((0.012 * R).toFixed(2), '" fill="').concat(RED, '"><textPath href="#dring">CON RỒNG CHÁU TIÊN ✦ UỐNG NƯỚC NHỚ NGUỒN ✦ CON RỒNG CHÁU TIÊN ✦ UỐNG NƯỚC NHỚ NGUỒN ✦</textPath></text>');
+    g += c(0.62) + c(0.64);
+    for (let k = 0; k < 18; k++) {
+      const a = k / 18 * 2 * Math.PI, deg = a * 180 / Math.PI + 90, [x, y] = pt(0.74, a), u = R * 0.012;
+      g += '<path transform="translate('.concat(x, " ").concat(y, ") rotate(").concat(deg, ')" d="M').concat(-9 * u, " ").concat(u, "C").concat(-4 * u, " ").concat(-2 * u, " ").concat(4 * u, " ").concat(-2 * u, " ").concat(9 * u, " 0L").concat(4 * u, " ").concat(u, "C").concat(2 * u, " ").concat(-3 * u, " ").concat(-u, " ").concat(-6 * u, " ").concat(-3 * u, " ").concat(-7 * u, "C").concat(-2 * u, " ").concat(-4 * u, " ").concat(-2 * u, " ").concat(-u, " ").concat(-3 * u, " ").concat(u, 'Z" fill="').concat(RED, '"/>');
+    }
+    g += c(0.84) + c(0.86);
+    for (let k = 0; k < 96; k++) {
+      const a = k / 96 * 2 * Math.PI, [x1, y1] = pt(0.87, a), [x2, y2] = pt(0.92, a);
+      g += '<path d="M'.concat(x1, " ").concat(y1, "L").concat(x2, " ").concat(y2, '" stroke="').concat(RED, '" stroke-width=".35"/>');
+    }
+    return '<g opacity=".075">'.concat(g + c(0.93) + c(0.96, 0.8), "</g>");
+  }, band2 = function(x0, y0, len, vert) {
+    const bw = 15, c = bw / 2, n = Math.max(1, Math.round(len / 16)), t = len / n;
+    let g = "";
+    for (let k = 0; k < n; k++) {
+      const x = k * t;
+      g += '<path d="M'.concat(x, " ").concat(c, "C").concat(x + t / 4, " ").concat(c - 4.4, " ").concat(x + t / 2, " ").concat(c - 4.4, " ").concat(x + t / 2, " ").concat(c, "S").concat(x + t * 0.75, " ").concat(c + 4.4, " ").concat(x + t, " ").concat(c, '" stroke-width=".75"/><path d="M').concat(x, " ").concat(c + 1.1, "C").concat(x + t / 4, " ").concat(c - 3.3, " ").concat(x + t / 2, " ").concat(c - 3.3, " ").concat(x + t / 2, " ").concat(c + 1.1, "S").concat(x + t * 0.75, " ").concat(c + 5.5, " ").concat(x + t, " ").concat(c + 1.1, '" stroke-width=".3"/><path d="M').concat(x + t / 4, " ").concat(c - 3.5, "c-.9-1.4.2-2.6 1.7-2.2M").concat(x + t * 0.75, " ").concat(c + 3.5, 'c.9 1.4-.2 2.6-1.7 2.2" stroke-width=".45"/>');
+    }
+    return '<g transform="translate('.concat(x0, " ").concat(y0, ")").concat(vert ? " translate(".concat(bw, " 0) rotate(90)") : "", '" fill="none" stroke="').concat(GOLD, '" stroke-linecap="round">').concat(g, "</g>");
+  }, sheetArt2 = function(W, H, L) {
+    const o = 7, bw = 15, i = o + bw;
+    const pw = W > 300 ? 96 : 84, ph = 26, px = W / 2 - pw / 2, py = i + 7;
+    const corner = (x, y) => '<g transform="translate('.concat(x, " ").concat(y, ')"><rect width="').concat(bw, '" height="').concat(bw, '" fill="').concat(RED, '" stroke="').concat(GOLD, '" stroke-width=".5"/><rect x="1.6" y="1.6" width="').concat(bw - 3.2, '" height="').concat(bw - 3.2, '" fill="none" stroke="').concat(GOLD, '" stroke-width=".35"/><g transform="translate(').concat(bw / 2, " ").concat(bw / 2, ')" fill="none" stroke="').concat(GOLD, '" stroke-width=".55">').concat([0, 90, 180, 270].map((r) => '<path transform="rotate('.concat(r, ')" d="M0 0C1.6-1.6 1.6-4 0-5.2C-1.6-4-1.6-1.6 0 0Z"/>')).join(""), '<circle r="1" fill="').concat(GOLD, '" stroke="none"/></g></g>');
+    const scroll = (x, dir) => '<path transform="translate('.concat(x, " ").concat(py + ph / 2, ") scale(").concat(dir, ' 1)" d="M0 0C4-5 10-6 13-2C15 1 12 4 9.5 2.5C8 1.5 9 -.5 10.5 0M0 0C4 5 10 6 13 2" fill="none" stroke="').concat(RED, '" stroke-width=".7" stroke-linecap="round"/>');
+    return '<svg class="art" viewBox="0 0 '.concat(W, " ").concat(H, '" preserveAspectRatio="none">\n  <rect width="').concat(W, '" height="').concat(H, '" fill="#f4ecd8"/>\n  ').concat(drum2(L.cx, L.cy, L.R), '\n  <path d="M').concat(o, " ").concat(o, "H").concat(W - o, "V").concat(H - o, "H").concat(o, "ZM").concat(i, " ").concat(i, "V").concat(H - i, "H").concat(W - i, "V").concat(i, 'Z" fill="').concat(RED, '" fill-rule="evenodd"/>\n  ').concat(band2(o + bw, o, W - 2 * o - 2 * bw, false) + band2(o + bw, H - o - bw, W - 2 * o - 2 * bw, false) + band2(o, o + bw, H - 2 * o - 2 * bw, true) + band2(W - o - bw, o + bw, H - 2 * o - 2 * bw, true), '\n  <rect x="').concat(o - 1.2, '" y="').concat(o - 1.2, '" width="').concat(W - 2 * o + 2.4, '" height="').concat(H - 2 * o + 2.4, '" fill="none" stroke="').concat(RED, '" stroke-width=".6"/>\n  <rect x="').concat(o + 0.9, '" y="').concat(o + 0.9, '" width="').concat(W - 2 * o - 1.8, '" height="').concat(H - 2 * o - 1.8, '" fill="none" stroke="').concat(GOLD, '" stroke-width=".4"/>\n  <rect x="').concat(i - 0.9, '" y="').concat(i - 0.9, '" width="').concat(W - 2 * i + 1.8, '" height="').concat(H - 2 * i + 1.8, '" fill="none" stroke="').concat(GOLD, '" stroke-width=".4"/>\n  <rect x="').concat(i + 2.5, '" y="').concat(i + 2.5, '" width="').concat(W - 2 * i - 5, '" height="').concat(H - 2 * i - 5, '" fill="none" stroke="#b08a4a" stroke-width=".3"/>\n  ').concat(corner(o, o) + corner(W - o - bw, o) + corner(o, H - o - bw) + corner(W - o - bw, H - o - bw), '\n  <rect x="').concat(px, '" y="').concat(py, '" width="').concat(pw, '" height="').concat(ph, '" fill="').concat(RED, '"/><rect x="').concat(px + 1.3, '" y="').concat(py + 1.3, '" width="').concat(pw - 2.6, '" height="').concat(ph - 2.6, '" fill="none" stroke="').concat(GOLD, '" stroke-width=".6"/><rect x="').concat(px + 2.4, '" y="').concat(py + 2.4, '" width="').concat(pw - 4.8, '" height="').concat(ph - 4.8, '" fill="none" stroke="').concat(GOLD, '" stroke-width=".25"/>\n  <text x="').concat(W / 2, '" y="').concat(py + ph / 2 + 6, '" text-anchor="middle" font-family="Noto Serif TC,serif" font-weight="700" font-size="17" letter-spacing="9" fill="').concat(GOLD, '">家譜</text>\n  ').concat(scroll(px - 1.5, -1) + scroll(px + pw + 1.5, 1), "\n  ").concat(L.cols.map(([x, t]) => {
+      const ws = t.split(" "), fs = Math.min(L.cw * 0.32, (L.ah - 14) / ws.length / 1.45);
+      return '<rect x="'.concat(x, '" y="').concat(L.top, '" width="').concat(L.cw, '" height="').concat(L.ah, '" fill="').concat(RED, '"/><rect x="').concat(x + 1.1, '" y="').concat(L.top + 1.1, '" width="').concat(L.cw - 2.2, '" height="').concat(L.ah - 2.2, '" fill="none" stroke="').concat(GOLD, '" stroke-width=".5"/>') + ws.map((w, k) => '<text x="'.concat(x + L.cw / 2, '" y="').concat(L.top + L.ah / 2 + (k - (ws.length - 1) / 2) * fs * 1.45 + fs * 0.35, '" text-anchor="middle" font-family="Noto Serif,Georgia,serif" font-weight="700" font-size="').concat(fs.toFixed(2), '" fill="').concat(GOLD, '">').concat(w, "</text>")).join("");
+    }).join(""), "\n  </svg>");
   }, printTree2 = function() {
     if (!P.size) {
       toast("Chưa có ai để in");
       return;
     }
     if (st.v !== "tree") show2("tree");
-    const r = P.get(st.root), HD = 9 + 8 + 30 + 30;
+    const r = P.get(st.root);
+    const body = $("tree").innerHTML.replace(/<div class="gen">Đời (\d+)<\/div>/g, '<div class="gen">Đời thứ $1</div>');
     const ms = document.createElement("div");
     ms.className = "a3";
     ms.style.cssText = "position:absolute;left:-30000px;top:0;visibility:hidden";
-    ms.innerHTML = '<div class="tree">'.concat($("tree").innerHTML, "</div>");
+    ms.innerHTML = '<div class="tree">'.concat(body, "</div>");
     document.body.appendChild(ms);
     const tr = ms.firstChild, w = tr.scrollWidth, h = tr.scrollHeight;
     ms.remove();
-    const fit = (Wm, Hm) => {
-      const aw = (Wm - 52) * MM, ah = (Hm - 26 - HD - 30) * MM;
-      return { Wm, Hm, aw, ah, sc: Math.min(aw / w, ah / h, 1.7) };
+    const i = 22, top = i + 80, cw = 17, gap = 6;
+    const fit = (W, H) => {
+      const left = i + 5 + cw + gap, aw = W - 2 * left, ah = H - top - i - 14;
+      return { W, H, left, aw, ah, top, cw, sc: Math.min(aw * MM / w, ah * MM / h, 1.6) };
     };
-    const L = fit(420, 296), Pt = fit(297, 419), F = L.sc >= Pt.sc ? L : Pt, land = F === L, hdT = 9 + 8 + 30;
-    const html = '<div class="a3" style="width:'.concat(F.Wm, "mm;height:").concat(F.Hm, 'mm">').concat(sheetArt2(F.Wm, F.Hm), '\n   <div class="hd" style="top:').concat(hdT, 'mm"><h1>').concat(fam().toUpperCase(), '</h1><p class="s1">Cây có cội · Nước có nguồn</p><p class="s2">Phả đồ từ ').concat(esc(r ? r.name : ""), " · ").concat(new Set(GEN.values()).size, " đời · ").concat(P.size, ' người</p></div>\n   <div class="box" style="left:26mm;top:').concat(HD + 4, "mm;width:").concat(F.aw / MM, "mm;height:").concat(F.ah / MM, 'mm"><div class="tree" style="zoom:').concat(F.sc.toFixed(3), '">').concat($("tree").innerHTML, '</div></div>\n   <div class="ft" style="bottom:').concat(9 + 8 + 5, 'mm">').concat(printed(), "</div></div>");
+    const A = fit(420, 296), B = fit(297, 419), F = A.sc >= B.sc ? A : B, land = F === A;
+    F.cx = F.left + F.aw / 2;
+    F.cy = F.top + F.ah / 2;
+    F.R = Math.min(F.aw, F.ah) / 2;
+    F.cols = [[F.W - i - 5 - cw, "Cây có cội mới trổ cành xanh ngọn"], [i + 5, "Nước có nguồn mới bể rộng sông sâu"]];
+    const [d, m, y] = today2(), l = solar2lunar2(d, m, y), pw = F.W > 300 ? 96 : 84;
+    const html = '<div class="a3" style="width:'.concat(F.W, "mm;height:").concat(F.H, 'mm">').concat(sheetArt2(F.W, F.H, F), '\n   <div style="position:absolute;left:0;right:0;top:').concat(i + 7 + 26 + 6, "mm;text-align:center\">\n    <div style=\"font:700 11.5mm/1.1 'Noto Serif',Georgia,serif;letter-spacing:.06em;color:").concat(RED, '">').concat(fam().toUpperCase(), '</div>\n    <div style="margin:2.6mm auto 0;width:120mm;height:3mm;position:relative"><div style="position:absolute;left:0;right:0;top:1.4mm;border-top:.3mm solid ').concat(GOLD, '"></div><div style="position:absolute;left:50%;top:0;width:3mm;height:3mm;margin-left:-1.5mm;background:').concat(GOLD, ';transform:rotate(45deg)"></div></div>\n    <div style="font:italic 4.3mm \'Noto Serif\',Georgia,serif;color:#5a3a1a;margin-top:2.4mm">Phả đồ từ ').concat(esc(r ? r.name : ""), " · ").concat(new Set(GEN.values()).size, " đời · ").concat(P.size, ' người</div></div>\n   <div class="box" style="left:').concat(F.left, "mm;top:").concat(F.top, "mm;width:").concat(F.aw, "mm;height:").concat(F.ah, 'mm"><div class="tree" style="zoom:').concat(F.sc.toFixed(3), '">').concat(body, '</div></div>\n   <div style="position:absolute;left:0;right:0;bottom:').concat(i + 5, "mm;text-align:center;font:italic 3.6mm 'Noto Serif',Georgia,serif;color:#5a3a1a\">Con cháu kính ghi · ngày ").concat(d, " tháng ").concat(m, " năm ").concat(y, " (tức ngày ").concat(l.day, " tháng ").concat(l.month).concat(l.leap ? " nhuận" : "", " năm ").concat(canChi(l.year), ")</div></div>");
     $("printArea").innerHTML = html;
     $("pageStyle").textContent = "@page{size:A3 ".concat(land ? "landscape" : "portrait", ";margin:0}");
     try {
@@ -826,7 +877,7 @@ var _a, _b, _c, _d, _e;
     if (sh.k === "p" && P.has(sh.id)) openPerson2(sh.id);
     else if (sh.k === "f") openForm2(sh.d);
   };
-  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, sb = sb2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, sheetArt = sheetArt2, printTree = printTree2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
+  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, sb = sb2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, drum = drum2, band = band2, sheetArt = sheetArt2, printTree = printTree2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
   const TZ = 7, PI = Math.PI, DR = PI / 180, EPOCH = 2415021076998695e-9, SYN = 29.530588853;
   const jdFromDate = (dd, mm, yy) => {
     const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
@@ -1094,7 +1145,7 @@ var _a, _b, _c, _d, _e;
     $("printArea").innerHTML = "";
   });
   const MM = 3.7795;
-  const LY_DEFS = '<defs>\n<pattern id="hv" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M1 17V1h16v12H5V5h8v4H9" fill="none" stroke="#8b2a1e" stroke-width="1.5"/></pattern>\n<symbol id="lyd" viewBox="0 0 300 90"><g fill="none" stroke-linecap="round" stroke-linejoin="round">\n<path d="M14 58C40 26 62 24 82 50S122 78 142 52 182 24 202 46 236 70 254 48" stroke="#8b2a1e" stroke-width="10"/>\n<path d="M14 58C40 26 62 24 82 50S122 78 142 52 182 24 202 46 236 70 254 48" stroke="#f3ead6" stroke-width="3.2"/>\n<path d="M14 58c-8 6-6 18 4 17s8-9 2-11" stroke="#8b2a1e" stroke-width="3"/>\n<path d="M44 32c-2-12 8-18 16-14M60 28c2-10 12-13 18-8M166 30c-2-12 8-18 16-14M182 27c2-10 12-13 18-8" stroke="#8b2a1e" stroke-width="2.4"/>\n<path d="M92 62c-2 10-10 14-18 13m6-1c-2 4 0 8 4 8M210 56c-2 10-10 14-18 13m6-1c-2 4 0 8 4 8" stroke="#8b2a1e" stroke-width="2.6"/>\n<path d="M118 62c4 9 0 16-8 18M236 58c4 9 0 16-8 18" stroke="#8b2a1e" stroke-width="2.2"/>\n<path d="M262 34c-8-16-26-20-36-12M266 32c-4-18-20-26-32-22M258 38c-12-8-26-4-30 6" stroke="#8b2a1e" stroke-width="2.4"/></g>\n<path d="M250 50C254 34 270 30 284 36c7 3 9 9 3 12l-12-1c5 5 8 10 4 13-9-1-20-5-29-10Z" fill="#8b2a1e"/>\n<circle cx="271" cy="39" r="2" fill="#f3ead6"/></symbol>\n<symbol id="ngoc" viewBox="0 0 60 60"><g fill="none" stroke="#8b2a1e" stroke-width="2.2" stroke-linecap="round"><circle cx="30" cy="30" r="11"/><path d="M30 24c5 0 7 6 2 8s-7-3-3-4"/><path d="M30 12v-8M30 48v8M12 30H4M48 30h8M17 17l-5-5M43 43l5 5M43 17l5-5M17 43l-5 5"/></g></symbol>\n<symbol id="may" viewBox="0 0 60 60"><g fill="none" stroke="#8b2a1e" stroke-width="2.2" stroke-linecap="round"><path d="M8 52C8 30 22 16 44 16c8 0 12 6 8 11s-11 2-9-3"/><path d="M8 40c0-12 8-20 20-20 6 0 8 5 5 8s-7 1-6-2"/><path d="M8 28c4-8 10-10 15-9"/></g></symbol>\n<symbol id="lac" viewBox="0 0 200 120"><g fill="#6b3a1e"><path d="M10 64c40-6 70-6 96 0 18 4 40 2 64-10l26-6-22 14c-20 12-44 16-66 12-28-4-60-6-98-10Z"/><path d="M70 60C78 30 96 10 128 4 108 20 98 40 96 60ZM96 66c8 22 24 40 50 50-28-2-46-18-58-46Z"/><path d="M8 62 0 50l14 8L6 40l18 18Z"/><circle cx="168" cy="54" r="2.4" fill="#f3ead6"/><path d="M160 48c4-10 12-16 22-16-6 4-10 10-12 16Z"/></g></symbol>\n</defs>';
+  const GOLD = "#c9a24e", RED = "#7b1113";
   let snapOn = false;
   document.addEventListener("click", async (e) => {
     var _a2;
