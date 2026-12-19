@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gia phả dòng họ</title>
 <meta name="claude:search" content="Ứng dụng gia phả dòng họ cho điện thoại, viết lại từ Gia Phả OS. Xem sơ đồ phả hệ dạng cây, thêm và sửa thành viên, tự tìm danh xưng (bác, chú, cô, cậu, dì) giữa hai người, xem ngày giỗ theo âm lịch và sinh nhật sắp tới. Giao diện tông đá xám và hổ phách, thanh điều hướng dưới đáy như một ứng dụng di động. Còn gọi là cây gia phả, phả đồ, family tree.">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Gia phả">
 <meta name="theme-color" content="#1c1917">
 <link rel="apple-touch-icon" href="icon.png">
@@ -35,10 +32,10 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 </head>
 <body class="locked">
 <style>
-#gate{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;background:#1c1917;color:#fafaf9;display:flex;align-items:center;justify-content:center;padding:24px}
+#gate{min-height:100vh;background:#1c1917;color:#fafaf9;padding:60px 24px 24px;text-align:center}
 body:not(.locked) #gate{display:none}
-body.locked>*:not(#gate){visibility:hidden}
-#gate form{width:100%;max-width:380px;text-align:center}
+body.locked>*:not(#gate):not(script):not(style){display:none!important}body.locked{padding-bottom:0;background:#1c1917}
+#gate form{width:100%;max-width:380px;margin:0 auto}
 #gate h2{font-size:30px;margin:18px 0 8px}
 #gate p{color:#d6d3d1;margin:0 0 22px}
 #gate .q{font:600 22px/1.4 "Playfair Display",Georgia,serif;margin-bottom:14px;color:#fff}
@@ -51,7 +48,7 @@ body.locked>*:not(#gate){visibility:hidden}
   <h2>Gia phả dòng họ</h2>
   <p>Điền vào chỗ trống để vào xem gia phả</p>
   <div class="q">Gia đình bà Kim – ……</div>
-  <input id="gateA" aria-label="Câu trả lời" placeholder="Điền vào đây" autocapitalize="words" spellcheck="false">
+  <input id="gateA" type="text" inputmode="text" aria-label="Câu trả lời" placeholder="Chạm vào đây để gõ" autocapitalize="words" autocorrect="off" spellcheck="false">
   <button type="submit">Vào gia phả</button>
   <div class="err" id="gateE" role="alert"></div>
 </form></div>
@@ -59,8 +56,9 @@ body.locked>*:not(#gate){visibility:hidden}
 (function(){var h=function(s){var x=5381,t=s.normalize?s.normalize('NFC'):s;for(var i=0;i<t.length;i++)x=((x*33)^t.charCodeAt(i))>>>0;return x},ok=false;
 try{var tk=localStorage.getItem('giapha-token');ok=!!tk&&h(decodeURIComponent(tk))===2087736458}catch(e){}
 if(ok)document.body.classList.remove('locked');
+var gi=document.getElementById('gateA');document.querySelector('#gate .q').addEventListener('click',function(){gi.focus()});
 document.getElementById('gateF').addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();var v=document.getElementById('gateA').value.trim().toLowerCase();
- if(h(v)===2087736458){try{localStorage.setItem('giapha-token',encodeURIComponent(v.normalize?v.normalize('NFC'):v))}catch(e){}document.body.classList.remove('locked');window.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('giapha-unlock'))}
+ if(h(v)===2087736458){try{localStorage.setItem('giapha-token',encodeURIComponent(v.normalize?v.normalize('NFC'):v))}catch(e){}document.body.classList.remove('locked');window.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('giapha-unlock'));window.scrollTo(0,0)}
  else{document.getElementById('gateE').textContent='Chưa đúng, anh chị thử lại nhé.';document.getElementById('gateA').select()}},true);
 })();
 </script>
@@ -1225,6 +1223,10 @@ var _a, _b, _c, _d, _e;
     }
   });
   $("title").addEventListener("click", () => show2("more"));
+  addEventListener("giapha-unlock", () => {
+    render2();
+    if (st.v === "tree") centerTree2();
+  });
   $("fab").onclick = () => openForm2({ gender: "male", parents: [], spouses: [] });
   $("rootSel").onchange = (e) => {
     st.root = e.target.value;

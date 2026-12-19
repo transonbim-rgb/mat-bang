@@ -1,1 +1,1 @@
-{"name":"Gia phả dòng họ","short_name":"Gia phả","start_url":"./","display":"standalone","background_color":"#fafaf9","theme_color":"#1c1917","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Gia phả dòng họ","short_name":"Gia phả","start_url":"./","display":"browser","background_color":"#fafaf9","theme_color":"#1c1917","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
