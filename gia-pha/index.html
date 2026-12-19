@@ -92,7 +92,7 @@ main{max-width:1000px;margin:0 auto}
 <section id="v-tree" class="view">
   <div class="tbar">
     <select id="rootSel" aria-label="Bắt đầu cây từ"></select>
-    <div class="z"><button id="zOut" aria-label="Thu nhỏ">−</button><button id="zIn" aria-label="Phóng to">+</button></div>
+    <div class="z"><button id="prTree" aria-label="In phả đồ" title="In phả đồ" style="display:grid;place-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/></svg></button><button id="zOut" aria-label="Thu nhỏ">−</button><button id="zIn" aria-label="Phóng to">+</button></div>
   </div>
   <div id="treeWrap"><div id="tree" class="tree"></div></div>
 </section>
@@ -164,6 +164,9 @@ textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
   <h2 style="font-size:28px">Thống kê</h2>
   <div class="stats" id="stats"></div>
   <div class="bars" id="genbars"></div>
+  <h3>In gia phả</h3>
+  <p class="lead">In ra giấy hoặc lưu thành PDF. Trên iPhone, ở màn hình in, chụm hai ngón ra trên ảnh xem trước rồi bấm Chia sẻ để lưu PDF hoặc gửi Zalo.</p>
+  <div class="acts"><button class="btn" id="prTree2">In phả đồ</button><button class="btn2" id="prBook">In sổ gia phả theo đời</button></div>
   <h3>Tên gia phả</h3>
   <div class="srch"><input id="famName" placeholder="Ví dụ: Gia phả họ Nguyễn"><button class="btn" id="saveName">Lưu</button></div>
   <h3>Sao lưu dữ liệu</h3>
@@ -215,6 +218,26 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <div class="sheet hide" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="sheet hide" id="dlg" role="alertdialog" aria-modal="true" style="align-items:center;z-index:30"><div class="panel" style="border-radius:16px;max-width:400px;margin:16px"><p id="dlgMsg" style="margin:0 0 16px"></p><div class="acts" style="justify-content:flex-end"><button class="btn2" id="dlgNo">Huỷ</button><button class="btn" id="dlgYes">Đồng ý</button></div></div></div>
 <div id="toast" class="hide" role="status"></div>
+<div id="printArea"></div>
+<style id="pageStyle"></style>
+<style>
+#printArea{display:none}
+.pb{font:11pt/1.45 Inter,system-ui,sans-serif;color:#111}
+.pb h1{font-size:24pt;margin:0 0 2mm}.pb .sub{color:#555;margin:0 0 6mm;font-size:10pt}
+.pb h2{font-size:16pt;margin:7mm 0 3mm;padding-bottom:1.5mm;border-bottom:1.5px solid #b45309;color:#7c2d12;break-after:avoid;page-break-after:avoid}
+.pp{break-inside:avoid;page-break-inside:avoid;margin:0 0 4mm;padding:0 0 3mm;border-bottom:1px solid #ddd}
+.pp h3{font:600 12.5pt Inter,sans-serif;margin:0 0 1mm}.pp h3 small{font-weight:400;color:#555;font-size:10pt}
+.pp div{display:grid;grid-template-columns:28mm 1fr;gap:0 3mm;font-size:10pt}.pp div span:nth-child(odd){color:#666}
+.pb.one .pp{border:0}.pb.one .pp h3{font:600 22pt "Playfair Display",serif;margin-bottom:4mm}.pb.one .pp div{font-size:12pt;grid-template-columns:38mm 1fr;row-gap:2mm}
+.pt .tree{padding:0;width:max-content;margin:0 auto}.pt .tog{display:none!important}
+@media print{
+ :root:not(.x){--bg:#fff;--card:#fff;--ink:#1c1917;--mut:#57534e;--line:#a8a29e;--acc:#b45309;--accbg:#fef3c7;--m:#1e40af;--mbg:#dbeafe;--f:#be185d;--fbg:#fce7f3}
+ body{background:#fff!important;color:#000;padding:0!important}
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block!important}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
 
 <script>
 if(!Array.prototype.flatMap){Array.prototype.flatMap=function(f,t){return[].concat.apply([],this.map(f,t))}}
@@ -617,7 +640,7 @@ var _a, _b, _c, _d, _e;
     const ld = p.deceased && lunarDeath2(p);
     const kv = [["Đời thứ", GEN.get(id)], ["Tên khác", p.other], ["Giới tính", bg(p.gender, "Nam", "Nữ", "Khác")], ["Con thứ", p.order], ["Ngày sinh", dmy(p.bd, p.bm, p.by)], p.deceased ? ["Ngày mất", dmy(p.dd, p.dm, p.dy) || "Không rõ"] : null, ld ? ["Ngày giỗ", "".concat(ld[0], "/").concat(ld[1], " âm lịch")] : null, ["An táng", p.burial], ["Nghề nghiệp", p.job], ["Nơi ở", p.home], ["Điện thoại", p.phone], ["Ghi chú", p.note]].filter((x) => x && x[1]);
     const grp = (t, l) => l.length ? "<h3>".concat(t, "</h3>") + l.map((x) => '<button class="row '.concat(esc(x.gender), '" data-open="').concat(esc(x.id), '"><span class="av">').concat(esc(initials(x.name)), "</span><div><b>").concat(esc(x.name), "</b><small>").concat(esc(yrs(x)), "</small></div></button>")).join("") : "";
-    $("panel").innerHTML = '<div class="ph"><h2>'.concat(esc(p.name), '</h2><button class="x" data-close aria-label="Đóng">×</button></div>\n  <dl class="kv">').concat(kv.map(([a, b]) => "<dt>".concat(a, "</dt><dd>").concat(esc(b), "</dd>")).join(""), '</dl>\n  <div class="acts"><button class="btn" data-edit="').concat(esc(id), '">Sửa</button><button class="btn2" data-show="').concat(esc(id), '">Xem trên phả đồ</button><button class="btn2" data-kin="').concat(esc(id), '">Tìm danh xưng</button></div>\n  <div class="acts"><button class="linkb" data-addc="').concat(esc(id), '">+ Thêm con</button><button class="linkb" data-adds="').concat(esc(id), '">+ Thêm ').concat(bg(p.gender, "vợ", "chồng", "vợ/chồng"), "</button>").concat(par.length < 2 ? '<button class="linkb" data-addp="'.concat(esc(id), '">+ Thêm cha/mẹ</button>') : "", '</div>\n  <div class="rel">').concat(grp("Cha mẹ", par)).concat(grp(bg(p.gender, "Vợ", "Chồng", "Vợ/Chồng"), sp)).concat(grp("Anh chị em", sib)).concat(grp("Con", ch), '</div>\n  <div class="acts" style="margin-top:20px"><button class="linkb" style="color:var(--err)" data-del="').concat(esc(id), '">Xoá người này</button></div>');
+    $("panel").innerHTML = '<div class="ph"><h2>'.concat(esc(p.name), '</h2><button class="x" data-close aria-label="Đóng">×</button></div>\n  <dl class="kv">').concat(kv.map(([a, b]) => "<dt>".concat(a, "</dt><dd>").concat(esc(b), "</dd>")).join(""), '</dl>\n  <div class="acts"><button class="btn" data-edit="').concat(esc(id), '">Sửa</button><button class="btn2" data-show="').concat(esc(id), '">Xem trên phả đồ</button><button class="btn2" data-kin="').concat(esc(id), '">Tìm danh xưng</button><button class="btn2" data-print="').concat(esc(id), '">In hồ sơ</button></div>\n  <div class="acts"><button class="linkb" data-addc="').concat(esc(id), '">+ Thêm con</button><button class="linkb" data-adds="').concat(esc(id), '">+ Thêm ').concat(bg(p.gender, "vợ", "chồng", "vợ/chồng"), "</button>").concat(par.length < 2 ? '<button class="linkb" data-addp="'.concat(esc(id), '">+ Thêm cha/mẹ</button>') : "", '</div>\n  <div class="rel">').concat(grp("Cha mẹ", par)).concat(grp(bg(p.gender, "Vợ", "Chồng", "Vợ/Chồng"), sp)).concat(grp("Anh chị em", sib)).concat(grp("Con", ch), '</div>\n  <div class="acts" style="margin-top:20px"><button class="linkb" style="color:var(--err)" data-del="').concat(esc(id), '">Xoá người này</button></div>');
     $("sheet").classList.remove("hide");
     $("panel").scrollTop = 0;
     snap2();
@@ -648,6 +671,44 @@ var _a, _b, _c, _d, _e;
     d.deceased = $("f-dead").checked;
     d.parents = [$("f-fa").value, $("f-mo").value].filter(Boolean);
     return d;
+  }, ppBlock2 = function(p) {
+    const nm = (ids) => (ids || []).map((x) => P.get(x)).filter(Boolean).map((x) => x.name).join(", ");
+    const ld = p.deceased && lunarDeath2(p);
+    const ch = kidsOfCouple(p.id).filter((c) => (c.parents || []).includes(p.id)).map((c) => c.name).join(", ");
+    const rows = [["Đời thứ", GEN.get(p.id)], ["Tên khác", p.other], ["Giới tính", bg(p.gender, "Nam", "Nữ", "Khác") + (p.inLaw ? " · " + bg(p.gender, "con rể", "con dâu", "dâu/rể") : "")], ["Con thứ", p.order], ["Ngày sinh", dmy(p.bd, p.bm, p.by)], p.deceased ? ["Ngày mất", dmy(p.dd, p.dm, p.dy) || "Không rõ"] : null, ld ? ["Ngày giỗ", ld[0] + "/" + ld[1] + " âm lịch"] : null, ["An táng", p.burial], ["Cha mẹ", nm(p.parents)], [bg(p.gender, "Vợ", "Chồng", "Vợ/Chồng"), nm(p.spouses)], ["Con", ch], ["Nghề nghiệp", p.job], ["Nơi ở", p.home], ["Điện thoại", p.phone], ["Ghi chú", p.note]].filter((x) => x && x[1] != null && x[1] !== "");
+    return '<div class="pp"><h3>'.concat(esc(p.name), " <small>").concat(esc(yrs(p)), "</small></h3><div>").concat(rows.map(([a, b]) => "<span>".concat(esc(a), "</span><span>").concat(esc(b), "</span>")).join(""), "</div></div>");
+  }, doPrint2 = function(html, land) {
+    $("printArea").innerHTML = html;
+    $("pageStyle").textContent = "@page{size:A4 ".concat(land ? "landscape" : "portrait", ";margin:10mm}");
+    try {
+      window.print();
+    } catch (e) {
+      toast("Máy này chưa hỗ trợ in");
+    }
+  }, printTree2 = function() {
+    if (!P.size) {
+      toast("Chưa có ai để in");
+      return;
+    }
+    if (st.v !== "tree") show2("tree");
+    const t = $("tree"), w = t.scrollWidth / (st.zoom || 1), sc = Math.min(1, 1040 / w), r = P.get(st.root);
+    doPrint2('<div class="pb pt"><h1>'.concat(fam(), '</h1><p class="sub">Phả đồ từ ').concat(esc(r ? r.name : ""), " · ").concat(printed(), '</p><div class="tree" style="zoom:').concat(sc.toFixed(3), '">').concat(t.innerHTML, "</div></div>"), w > 760);
+  }, printBook2 = function() {
+    if (!P.size) {
+      toast("Chưa có ai để in");
+      return;
+    }
+    const gs = /* @__PURE__ */ new Map();
+    all().sort((a, b) => GEN.get(a.id) - GEN.get(b.id) || byBirth2(a, b)).forEach((p) => {
+      const g = GEN.get(p.id);
+      if (!gs.has(g)) gs.set(g, []);
+      gs.get(g).push(p);
+    });
+    doPrint2('<div class="pb"><h1>'.concat(fam(), '</h1><p class="sub">').concat(P.size, " thành viên · ").concat(gs.size, " đời · ").concat(printed(), "</p>").concat([...gs].map(([g, ps]) => "<h2>Đời thứ ".concat(g, "</h2>") + ps.map(ppBlock2).join("")).join(""), "</div>"), false);
+  }, printOne2 = function(id) {
+    const p = P.get(id);
+    if (!p) return;
+    doPrint2('<div class="pb one"><p class="sub">'.concat(fam(), " · ").concat(printed(), "</p>").concat(ppBlock2(p), "</div>"), false);
   }, show2 = function(v) {
     st.v = v;
     document.querySelectorAll("main>.view").forEach((s) => s.classList.toggle("hide", s.id !== "v-" + v));
@@ -685,7 +746,7 @@ var _a, _b, _c, _d, _e;
     if (sh.k === "p" && P.has(sh.id)) openPerson2(sh.id);
     else if (sh.k === "f") openForm2(sh.d);
   };
-  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
+  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, printTree = printTree2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
   const TZ = 7, PI = Math.PI, DR = PI / 180, EPOCH = 2415021076998695e-9, SYN = 29.530588853;
   const jdFromDate = (dd, mm, yy) => {
     const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
@@ -885,6 +946,13 @@ var _a, _b, _c, _d, _e;
       toast("Không xoá được: " + ((e == null ? void 0 : e.message) || "lỗi"));
     }
   }
+  const fam = () => esc(meta.title || "Gia phả dòng họ"), printed = () => {
+    const [d, m, y] = today2();
+    return "In ngày ".concat(d, "/").concat(m, "/").concat(y);
+  };
+  addEventListener("afterprint", () => {
+    $("printArea").innerHTML = "";
+  });
   let snapOn = false;
   document.addEventListener("click", async (e) => {
     var _a2;
@@ -948,6 +1016,9 @@ var _a, _b, _c, _d, _e;
       return;
     }
     if (ds.del) return removePerson(ds.del);
+    if (ds.print) return printOne2(ds.print);
+    if (t.id === "prTree" || t.id === "prTree2") return printTree2();
+    if (t.id === "prBook") return printBook2();
     if (ds.g) {
       st.sheet.d.gender = ds.g;
       document.querySelectorAll("[data-g]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.g === ds.g));
