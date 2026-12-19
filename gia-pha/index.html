@@ -41,6 +41,11 @@ body.locked>*:not(#gate):not(script):not(style){display:none!important}body.lock
 #gate .q{font:600 22px/1.4 "Playfair Display",Georgia,serif;margin-bottom:14px;color:#fff}
 #gate input{text-align:center;font-size:20px;background:#292524;border-color:#57534e;color:#fff;margin-bottom:12px}
 #gate button{width:100%;background:#d97706;color:#1c1917;border-radius:10px;font-weight:600;font-size:17px}
+#kb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:6px 0 14px}
+#kb button{min-height:46px;background:#292524;color:#fff;border:1px solid #44403c;border-radius:8px;font-size:19px;padding:0;width:auto}
+#kb button:active{background:#57534e}
+#kb .w2{grid-column:span 2;font-size:15px}
+#gate .hint2{font-size:14px;color:#a8a29e;margin:0 0 6px}
 #gate .err{color:#fca5a5;min-height:24px;margin-top:10px;font-size:15px}
 </style>
 <div id="gate"><form id="gateF" autocomplete="off">
@@ -49,6 +54,8 @@ body.locked>*:not(#gate):not(script):not(style){display:none!important}body.lock
   <p>Điền vào chỗ trống để vào xem gia phả</p>
   <div class="q">Gia đình bà Kim – ……</div>
   <input id="gateA" type="text" inputmode="text" aria-label="Câu trả lời" placeholder="Chạm vào đây để gõ" autocapitalize="words" autocorrect="off" spellcheck="false">
+  <p class="hint2">Hoặc bấm các chữ bên dưới</p>
+  <div id="kb"></div>
   <button type="submit">Vào gia phả</button>
   <div class="err" id="gateE" role="alert"></div>
 </form></div>
@@ -56,7 +63,7 @@ body.locked>*:not(#gate):not(script):not(style){display:none!important}body.lock
 (function(){var h=function(s){var x=5381,t=s.normalize?s.normalize('NFC'):s;for(var i=0;i<t.length;i++)x=((x*33)^t.charCodeAt(i))>>>0;return x},ok=false;
 try{var tk=localStorage.getItem('giapha-token');ok=!!tk&&h(decodeURIComponent(tk))===2087736458}catch(e){}
 if(ok)document.body.classList.remove('locked');
-var gi=document.getElementById('gateA');document.querySelector('#gate .q').addEventListener('click',function(){gi.focus()});
+var gi=document.getElementById('gateA');var KB='a ă â b c d đ e ê g h i k l m n o ô ơ p q r s t u ư v x y'.split(' ');var kb=document.getElementById('kb');kb.innerHTML=KB.map(function(c){return'<button type="button" data-k="'+c+'">'+c+'</button>'}).join('')+'<button type="button" class="w2" data-k="del">⌫ Xoá</button>';kb.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var k=b.getAttribute('data-k');gi.value=k==='del'?gi.value.slice(0,-1):gi.value+k;document.getElementById('gateE').textContent=''});document.querySelector('#gate .q').addEventListener('click',function(){gi.focus()});
 document.getElementById('gateF').addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();var v=document.getElementById('gateA').value.trim().toLowerCase();
  if(h(v)===2087736458){try{localStorage.setItem('giapha-token',encodeURIComponent(v.normalize?v.normalize('NFC'):v))}catch(e){}document.body.classList.remove('locked');window.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('giapha-unlock'));window.scrollTo(0,0)}
  else{document.getElementById('gateE').textContent='Chưa đúng, anh chị thử lại nhé.';document.getElementById('gateA').select()}},true);
