@@ -566,6 +566,20 @@ var _a, _b, _c, _d, _e;
     return all().filter((p) => !(p.parents || []).some((x) => P.has(x)) && !(p.inLaw && (p.spouses || []).some((s) => P.has(s)))).map((p) => ({ p, n: descCount(p.id) })).sort((a, b) => b.n - a.n || GEN.get(a.p.id) - GEN.get(b.p.id));
   }, pcard2 = function(p) {
     return '<button class="pc '.concat(esc(p.gender)).concat(p.deceased ? " dead" : "", '" data-open="').concat(esc(p.id), '"><span class="av">').concat(esc(initials(p.name)), "</span><b>").concat(esc(p.name), "</b><span>").concat(esc(yrs(p)), "</span></button>");
+  }, treeHTML2 = function(rootId, only) {
+    const seen = /* @__PURE__ */ new Set(), col = new Set(st.collapsed);
+    const node = (p, top) => {
+      if (seen.has(p.id)) return "";
+      seen.add(p.id);
+      const sp = (p.spouses || []).map((x) => P.get(x)).filter(Boolean);
+      sp.forEach((s) => seen.add(s.id));
+      let ch = kidsOfCouple(p.id).filter((c) => !seen.has(c.id));
+      if (top && only) ch = ch.filter((c) => only.includes(c.id));
+      const closed = col.has(p.id);
+      return '<li><div class="gen">Đời '.concat(GEN.get(p.id), '</div><div class="couple">').concat(pcard2(p)).concat(sp.map((s) => '<span class="amp">♥</span>' + pcard2(s)).join("")).concat(ch.length ? '<button class="tog" data-tog="'.concat(esc(p.id), '" aria-expanded="').concat(!closed, '">').concat(closed ? "+" + ch.length : "−", "</button>") : "", "</div>").concat(ch.length && !closed ? "<ul>" + ch.map((c) => node(c)).join("") + "</ul>" : "", "</li>");
+    };
+    const r = P.get(rootId);
+    return r ? "<ul>" + node(r, true) + "</ul>" : "";
   }, renderTree2 = function() {
     var _a2;
     const t = $("tree");
@@ -578,17 +592,7 @@ var _a, _b, _c, _d, _e;
     }
     if (!P.has(st.root)) st.root = ((_a2 = rs[0]) == null ? void 0 : _a2.p.id) || all()[0].id;
     sel.value = st.root;
-    const seen = /* @__PURE__ */ new Set(), col = new Set(st.collapsed);
-    const node = (p) => {
-      if (seen.has(p.id)) return "";
-      seen.add(p.id);
-      const sp = (p.spouses || []).map((x) => P.get(x)).filter(Boolean);
-      sp.forEach((s) => seen.add(s.id));
-      const ch = kidsOfCouple(p.id).filter((c) => !seen.has(c.id));
-      const closed = col.has(p.id);
-      return '<li><div class="gen">Đời '.concat(GEN.get(p.id), '</div><div class="couple">').concat(pcard2(p)).concat(sp.map((s) => '<span class="amp">♥</span>' + pcard2(s)).join("")).concat(ch.length ? '<button class="tog" data-tog="'.concat(esc(p.id), '" aria-expanded="').concat(!closed, '">').concat(closed ? "+" + ch.length : "−", "</button>") : "", "</div>").concat(ch.length && !closed ? "<ul>" + ch.map(node).join("") + "</ul>" : "", "</li>");
-    };
-    t.innerHTML = "<ul>" + node(P.get(st.root)) + "</ul>";
+    t.innerHTML = treeHTML2(st.root);
     t.style.zoom = st.zoom;
   }, centerTree2 = function(id) {
     const w = $("treeWrap");
@@ -851,6 +855,119 @@ var _a, _b, _c, _d, _e;
     } catch (e) {
       return Promise.resolve();
     }
+  }, measureTree2 = function(body) {
+    const ms = document.createElement("div");
+    ms.className = "a3";
+    ms.style.cssText = "position:absolute;left:-30000px;top:0;visibility:hidden";
+    ms.innerHTML = '<div class="tree">'.concat(body, "</div>");
+    document.body.appendChild(ms);
+    const tr = ms.firstChild, w = tr.scrollWidth, h = tr.scrollHeight, O = tr.getBoundingClientRect(), R0 = (e) => {
+      const q = e.getBoundingClientRect();
+      return { x: q.left - O.left, y: q.top - O.top, w: q.width, h: q.height };
+    };
+    let tg = "";
+    const NS0 = 'font-family="Noto Serif,Georgia,serif"';
+    tr.querySelectorAll("li").forEach((li) => {
+      const cp = li.querySelector(":scope>.couple"), ul = li.querySelector(":scope>ul");
+      if (!cp || !ul) return;
+      const c = R0(cp), kids = [...ul.children].map((x) => ({ g: x.querySelector(":scope>.gen"), c: x.querySelector(":scope>.couple") })).filter((x) => x.c);
+      if (!kids.length) return;
+      const px = c.x + c.w / 2, pb = c.y + c.h, tops = kids.map((x) => {
+        const q = R0(x.g || x.c), cc = R0(x.c);
+        return { x: cc.x + cc.w / 2, y: q.y - 2 };
+      }), bar = (pb + Math.min(...tops.map((t) => t.y))) / 2;
+      let dd = "M".concat(px, " ").concat(pb, "V").concat(bar);
+      if (tops.length > 1) dd += "M".concat(Math.min(px, ...tops.map((t) => t.x)), " ").concat(bar, "H").concat(Math.max(px, ...tops.map((t) => t.x)));
+      tops.forEach((t) => dd += "M".concat(t.x, " ").concat(bar, "V").concat(t.y));
+      tg += '<path d="'.concat(dd, '" fill="none" stroke="#8a6a3a" stroke-width="1.6"/>');
+    });
+    tr.querySelectorAll(".couple").forEach((e) => {
+      const c = R0(e);
+      tg += '<rect x="'.concat(c.x, '" y="').concat(c.y, '" width="').concat(c.w, '" height="').concat(c.h, '" fill="#fbf6ea" stroke="#9c7a3c" stroke-width="1"/><rect x="').concat(c.x + 2.5, '" y="').concat(c.y + 2.5, '" width="').concat(c.w - 5, '" height="').concat(c.h - 5, '" fill="none" stroke="#d4bd8a" stroke-width=".6"/>');
+    });
+    tr.querySelectorAll(".amp").forEach((e) => {
+      const c = R0(e), cp = R0(e.parentNode);
+      tg += '<path d="M'.concat(c.x + c.w / 2, " ").concat(cp.y + 10, "V").concat(cp.y + cp.h - 10, '" stroke="#c9a96a" stroke-width="1"/>');
+    });
+    tr.querySelectorAll(".pc").forEach((e) => {
+      const b = e.querySelector("b"), sp = e.querySelector("span:not(.av)");
+      if (b) {
+        const q = R0(b);
+        tg += '<text x="'.concat(q.x + q.w / 2, '" y="').concat(q.y + q.h * 0.76, '" text-anchor="middle" ').concat(NS0, ' font-weight="700" font-size="13.5" fill="#2b1a10">').concat(esc(b.textContent), "</text>");
+      }
+      if (sp && sp.textContent) {
+        const q = R0(sp);
+        tg += '<text x="'.concat(q.x + q.w / 2, '" y="').concat(q.y + q.h * 0.76, '" text-anchor="middle" ').concat(NS0, ' font-size="11.5" fill="#6b4a2a">').concat(esc(sp.textContent), "</text>");
+      }
+    });
+    tr.querySelectorAll(".gen").forEach((e) => {
+      const q = R0(e);
+      tg += '<text x="'.concat(q.x + q.w / 2, '" y="').concat(q.y + q.h * 0.78, '" text-anchor="middle" ').concat(NS0, ' font-weight="700" font-size="11" fill="').concat(RED, '">').concat(esc(e.textContent), "</text>");
+    });
+    ms.remove();
+    return { w, h, tg };
+  }, frameFor2 = function(W, H, m) {
+    const left = SI + 5 + SCW + 6, aw = W - 2 * left, ah = H - STOP - SI - 14;
+    return { W, H, left, aw, ah, top: STOP, cw: SCW, sc: Math.min(aw * MM / m.w, ah * MM / m.h, 1.6) };
+  }, planPages2 = function() {
+    const root = st.root, full = measureTree2(prepBody(treeHTML2(root))), A = frameFor2(420, 296, full), B = frameFor2(297, 419, full);
+    if (Math.max(A.sc, B.sc) >= MINSC) return [{ m: full, F: A.sc >= B.sc ? A : B, kids: null }];
+    const r = P.get(root), seen = /* @__PURE__ */ new Set([root, ...r.spouses || []]), kids = kidsOfCouple(root).filter((c) => !seen.has(c.id)).map((c) => c.id), pages = [];
+    let cur = [];
+    const mk = (ids) => {
+      const m = measureTree2(prepBody(treeHTML2(root, ids)));
+      return { m, F: frameFor2(420, 296, m), kids: ids };
+    };
+    for (const k of kids) {
+      const t = mk([...cur, k]);
+      if (t.F.sc >= MINSC || !cur.length) {
+        cur.push(k);
+        continue;
+      }
+      pages.push(mk(cur));
+      cur = [k];
+    }
+    if (cur.length) pages.push(mk(cur));
+    return pages.length ? pages : [{ m: full, F: A, kids: null }];
+  }, pageSVG2 = function(pg, idx, n) {
+    const F = pg.F, m = pg.m, r = P.get(st.root);
+    F.cx = F.left + F.aw / 2;
+    F.cy = F.top + F.ah / 2;
+    F.R = Math.min(F.aw, F.ah) / 2;
+    F.cols = [[F.W - SI - 5 - SCW, "Cây có cội mới trổ cành xanh ngọn"], [SI + 5, "Nước có nguồn mới bể rộng sông sâu"]];
+    const [d, mo, y] = today2(), l = solar2lunar2(d, mo, y), k = F.sc / MM, ox = F.left + (F.aw - m.w * k) / 2, oy = F.top + (F.ah - m.h * k) / 2, ty = SI + 7 + 26 + 6, NS = 'font-family="Noto Serif,Georgia,serif"';
+    const br = pg.kids && n > 1 ? " · Nhánh " + pg.kids.map((id) => P.get(id).name).join(", ") : "";
+    const head = '<text x="'.concat(F.W / 2, '" y="').concat(ty + 10, '" text-anchor="middle" ').concat(NS, ' font-weight="700" font-size="11.5" letter-spacing=".7" fill="').concat(RED, '">').concat(fam().toUpperCase(), '</text>\n   <path d="M').concat(F.W / 2 - 60, " ").concat(ty + 15.4, "H").concat(F.W / 2 + 60, '" stroke="').concat(GOLD, '" stroke-width=".3"/><rect x="').concat(F.W / 2 - 1.5, '" y="').concat(ty + 13.9, '" width="3" height="3" fill="').concat(GOLD, '" transform="rotate(45 ').concat(F.W / 2, " ").concat(ty + 15.4, ')"/>\n   <text x="').concat(F.W / 2, '" y="').concat(ty + 22.5, '" text-anchor="middle" ').concat(NS, ' font-style="italic" font-size="4.3" fill="#5a3a1a">Phả đồ từ ').concat(esc(r ? r.name : ""), " · ").concat(new Set(GEN.values()).size, " đời · ").concat(P.size, " người").concat(esc(br), '</text>\n   <text x="').concat(F.W / 2, '" y="').concat(F.H - SI - 6, '" text-anchor="middle" ').concat(NS, ' font-style="italic" font-size="3.6" fill="#5a3a1a">Con cháu kính ghi · ngày ').concat(d, " tháng ").concat(mo, " năm ").concat(y, " (tức ngày ").concat(l.day, " tháng ").concat(l.month).concat(l.leap ? " nhuận" : "", " năm ").concat(canChi(l.year), ")").concat(n > 1 ? " · Tờ ".concat(idx + 1, "/").concat(n) : "", "</text>");
+    return sheetArt2(F.W, F.H, F).replace('<svg class="art"', '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="art" width="'.concat(F.W, 'mm" height="').concat(F.H, 'mm"')).replace("</svg>", head + '<g transform="translate('.concat(ox.toFixed(2), " ").concat(oy.toFixed(2), ") scale(").concat(k.toFixed(5), ')">').concat(m.tg, "</g></svg>"));
+  }, loadScript2 = function(src) {
+    return new Promise((ok, no) => {
+      if (window.jspdf) return ok();
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = ok;
+      s.onerror = no;
+      document.head.appendChild(s);
+    });
+  }, svgToJpeg2 = function(svg, Wm, Hm) {
+    return new Promise((ok, no) => {
+      const px = Math.round(Wm * 7), py = Math.round(Hm * 7), img = new Image();
+      img.onload = () => setTimeout(() => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = px;
+          c.height = py;
+          const g = c.getContext("2d");
+          g.fillStyle = "#f4ecd8";
+          g.fillRect(0, 0, px, py);
+          g.drawImage(img, 0, 0, px, py);
+          ok(c.toDataURL("image/jpeg", 0.9));
+        } catch (e) {
+          no(e);
+        }
+      }, 250);
+      img.onerror = () => no(new Error("Không vẽ được hình"));
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
   }, printBook2 = function() {
     if (!P.size) {
       toast("Chưa có ai để in");
@@ -904,7 +1021,7 @@ var _a, _b, _c, _d, _e;
     if (sh.k === "p" && P.has(sh.id)) openPerson2(sh.id);
     else if (sh.k === "f") openForm2(sh.d);
   };
-  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, sb = sb2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, drum = drum2, band = band2, sheetArt = sheetArt2, fontsReady = fontsReady2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
+  var newMoon = newMoon2, sunLong = sunLong2, m11 = m112, leapOff = leapOff2, solar2lunar = solar2lunar2, lunar2solar = lunar2solar2, ancTerm = ancTerm2, callSpRel = callSpRel2, seniority = seniority2, uncleT = uncleT2, resolve = resolve2, ancestry = ancestry2, blood = blood2, kinship = kinship2, howTxt = howTxt2, saveLocal = saveLocal2, sb = sb2, byBirth = byBirth2, computeGen = computeGen2, roots = roots2, pcard = pcard2, treeHTML = treeHTML2, renderTree = renderTree2, centerTree = centerTree2, renderList = renderList2, renderKin = renderKin2, today = today2, lunarDeath = lunarDeath2, nextGio = nextGio2, nextBd = nextBd2, renderEv = renderEv2, renderMore = renderMore2, openPerson = openPerson2, openForm = openForm2, drawChips = drawChips2, readForm = readForm2, ppBlock = ppBlock2, doPrint = doPrint2, drum = drum2, band = band2, sheetArt = sheetArt2, fontsReady = fontsReady2, measureTree = measureTree2, frameFor = frameFor2, planPages = planPages2, pageSVG = pageSVG2, loadScript = loadScript2, svgToJpeg = svgToJpeg2, printBook = printBook2, printOne = printOne2, show = show2, render = render2, refresh = refresh2, snap = snap2, restore = restore2;
   const TZ = 7, PI = Math.PI, DR = PI / 180, EPOCH = 2415021076998695e-9, SYN = 29.530588853;
   const jdFromDate = (dd, mm, yy) => {
     const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
@@ -1171,86 +1288,89 @@ var _a, _b, _c, _d, _e;
   const MM = 3.7795;
   const GOLD = "#c9a24e", RED = "#7b1113";
   setTimeout(fontsReady2, 1500);
+  const SI = 22, STOP = SI + 80, SCW = 17, MINSC = 0.72;
+  const prepBody = (html) => html.replace(/<div class="gen">Đời (\d+)<\/div>/g, '<div class="gen">Đời thứ $1</div>');
+  let fontCache = null;
+  async function fontCSS(text) {
+    if (fontCache) return fontCache;
+    try {
+      const chars = [...new Set(text + "0123456789–·()/ ")].join("");
+      const css = await (await fetch("https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Ma+Shan+Zheng&text=" + encodeURIComponent(chars))).text();
+      const urls = [...new Set((css.match(/url\((https:[^)]+)\)/g) || []).map((u) => u.slice(4, -1)))];
+      let out = css;
+      for (const u of urls) {
+        const buf = await (await fetch(u)).arrayBuffer();
+        let bin = "";
+        const by = new Uint8Array(buf);
+        for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode.apply(null, by.subarray(i, i + 8192));
+        out = out.split(u).join("data:font/woff2;base64," + btoa(bin));
+      }
+      return fontCache = out;
+    } catch (e) {
+      return "";
+    }
+  }
+  let lastPdf = null;
   async function printTree() {
     if (!P.size) {
       toast("Chưa có ai để in");
       return;
     }
-    await fontsReady2();
     if (st.v !== "tree") show2("tree");
-    const r = P.get(st.root);
-    const body = $("tree").innerHTML.replace(/<div class="gen">Đời (\d+)<\/div>/g, '<div class="gen">Đời thứ $1</div>');
-    const ms = document.createElement("div");
-    ms.className = "a3";
-    ms.style.cssText = "position:absolute;left:-30000px;top:0;visibility:hidden";
-    ms.innerHTML = '<div class="tree">'.concat(body, "</div>");
-    document.body.appendChild(ms);
-    const tr = ms.firstChild, w = tr.scrollWidth, h = tr.scrollHeight, O = tr.getBoundingClientRect(), R0 = (e) => {
-      const q = e.getBoundingClientRect();
-      return { x: q.left - O.left, y: q.top - O.top, w: q.width, h: q.height };
+    st.sheet = { k: "pdf" };
+    $("panel").innerHTML = '<div class="ph"><h2>In phả đồ A3</h2><button class="x" data-close aria-label="Đóng">×</button></div><p class="lead" id="pdfMsg">Đang dựng bản in…</p><div id="pdfOut"></div>';
+    $("sheet").classList.remove("hide");
+    const msg = (t) => {
+      const e = $("pdfMsg");
+      if (e) e.textContent = t;
     };
-    let tg = "";
-    const NS0 = 'font-family="Noto Serif,Georgia,serif"';
-    tr.querySelectorAll("li").forEach((li) => {
-      const cp = li.querySelector(":scope>.couple"), ul = li.querySelector(":scope>ul");
-      if (!cp || !ul) return;
-      const c = R0(cp), kids = [...ul.children].map((x) => ({ g: x.querySelector(":scope>.gen"), c: x.querySelector(":scope>.couple") })).filter((x) => x.c);
-      if (!kids.length) return;
-      const px = c.x + c.w / 2, pb = c.y + c.h, tops = kids.map((x) => {
-        const q = R0(x.g || x.c);
-        return { x: R0(x.c).x + R0(x.c).w / 2, y: q.y - 2 };
-      }), bar = (pb + Math.min(...tops.map((t) => t.y))) / 2;
-      let dd = "M".concat(px, " ").concat(pb, "V").concat(bar);
-      if (tops.length > 1) dd += "M".concat(Math.min(...tops.map((t) => t.x)), " ").concat(bar, "H").concat(Math.max(...tops.map((t) => t.x)));
-      tops.forEach((t) => dd += "M".concat(t.x, " ").concat(bar, "V").concat(t.y));
-      tg += '<path d="'.concat(dd, '" fill="none" stroke="#8a6a3a" stroke-width="1.6"/>');
-    });
-    tr.querySelectorAll(".couple").forEach((e) => {
-      const c = R0(e);
-      tg += '<rect x="'.concat(c.x, '" y="').concat(c.y, '" width="').concat(c.w, '" height="').concat(c.h, '" fill="#fbf6ea" stroke="#9c7a3c" stroke-width="1"/><rect x="').concat(c.x + 2.5, '" y="').concat(c.y + 2.5, '" width="').concat(c.w - 5, '" height="').concat(c.h - 5, '" fill="none" stroke="#d4bd8a" stroke-width=".6"/>');
-    });
-    tr.querySelectorAll(".amp").forEach((e) => {
-      const c = R0(e), cp = R0(e.parentNode);
-      tg += '<path d="M'.concat(c.x + c.w / 2, " ").concat(cp.y + 10, "V").concat(cp.y + cp.h - 10, '" stroke="#c9a96a" stroke-width="1"/>');
-    });
-    tr.querySelectorAll(".pc").forEach((e) => {
-      const b = e.querySelector("b"), sp = e.querySelector("span:not(.av)");
-      if (b) {
-        const q = R0(b);
-        tg += '<text x="'.concat(q.x + q.w / 2, '" y="').concat(q.y + q.h * 0.76, '" text-anchor="middle" ').concat(NS0, ' font-weight="700" font-size="13.5" fill="#2b1a10">').concat(esc(b.textContent), "</text>");
-      }
-      if (sp && sp.textContent) {
-        const q = R0(sp);
-        tg += '<text x="'.concat(q.x + q.w / 2, '" y="').concat(q.y + q.h * 0.76, '" text-anchor="middle" ').concat(NS0, ' font-size="11.5" fill="#6b4a2a">').concat(esc(sp.textContent), "</text>");
-      }
-    });
-    tr.querySelectorAll(".gen").forEach((e) => {
-      const q = R0(e);
-      tg += '<text x="'.concat(q.x + q.w / 2, '" y="').concat(q.y + q.h * 0.78, '" text-anchor="middle" ').concat(NS0, ' font-weight="700" font-size="11" fill="').concat(RED, '">').concat(esc(e.textContent), "</text>");
-    });
-    ms.remove();
-    const i = 22, top = i + 80, cw = 17, gap = 6;
-    const fit = (W, H) => {
-      const left = i + 5 + cw + gap, aw = W - 2 * left, ah = H - top - i - 14;
-      return { W, H, left, aw, ah, top, cw, sc: Math.min(aw * MM / w, ah * MM / h, 1.6) };
-    };
-    const A = fit(420, 296), B = fit(297, 419), F = A.sc >= B.sc ? A : B, land = F === A;
-    F.cx = F.left + F.aw / 2;
-    F.cy = F.top + F.ah / 2;
-    F.R = Math.min(F.aw, F.ah) / 2;
-    F.cols = [[F.W - i - 5 - cw, "Cây có cội mới trổ cành xanh ngọn"], [i + 5, "Nước có nguồn mới bể rộng sông sâu"]];
-    const [d, m, y] = today2(), l = solar2lunar2(d, m, y), k = F.sc / MM, ox = F.left + (F.aw - w * k) / 2, oy = F.top + (F.ah - h * k) / 2, ty = i + 7 + 26 + 6;
-    const NS = 'font-family="Noto Serif,Georgia,serif"';
-    const head = '<text x="'.concat(F.W / 2, '" y="').concat(ty + 10, '" text-anchor="middle" ').concat(NS, ' font-weight="700" font-size="11.5" letter-spacing=".7" fill="').concat(RED, '">').concat(fam().toUpperCase(), '</text>\n   <path d="M').concat(F.W / 2 - 60, " ").concat(ty + 15.4, "H").concat(F.W / 2 + 60, '" stroke="').concat(GOLD, '" stroke-width=".3"/><rect x="').concat(F.W / 2 - 1.5, '" y="').concat(ty + 13.9, '" width="3" height="3" fill="').concat(GOLD, '" transform="rotate(45 ').concat(F.W / 2, " ").concat(ty + 15.4, ')"/>\n   <text x="').concat(F.W / 2, '" y="').concat(ty + 22.5, '" text-anchor="middle" ').concat(NS, ' font-style="italic" font-size="4.3" fill="#5a3a1a">Phả đồ từ ').concat(esc(r ? r.name : ""), " · ").concat(new Set(GEN.values()).size, " đời · ").concat(P.size, ' người</text>\n   <text x="').concat(F.W / 2, '" y="').concat(F.H - i - 6, '" text-anchor="middle" ').concat(NS, ' font-style="italic" font-size="3.6" fill="#5a3a1a">Con cháu kính ghi · ngày ').concat(d, " tháng ").concat(m, " năm ").concat(y, " (tức ngày ").concat(l.day, " tháng ").concat(l.month).concat(l.leap ? " nhuận" : "", " năm ").concat(canChi(l.year), ")</text>");
-    const svg = sheetArt2(F.W, F.H, F).replace("</svg>", head + '<g transform="translate('.concat(ox.toFixed(2), " ").concat(oy.toFixed(2), ") scale(").concat(k.toFixed(5), ')">').concat(tg, "</g></svg>")).replace('<svg class="art"', '<svg class="art" width="'.concat(F.W, 'mm" height="').concat(F.H, 'mm"'));
-    const html = svg;
-    $("printArea").innerHTML = html;
-    $("pageStyle").textContent = "@page{size:A3 ".concat(land ? "landscape" : "portrait", ";margin:0}");
     try {
-      window.print();
+      await fontsReady2();
+      const pages = planPages2(), svgs = pages.map((p, i) => pageSVG2(p, i, pages.length));
+      msg(pages.length > 1 ? "Gia phả dài nên chia thành ".concat(pages.length, " tờ A3 để chữ không bị quá nhỏ. Đang tạo file…") : "Đang tạo file PDF…");
+      const txt = svgs.map((s) => new DOMParser().parseFromString(s, "image/svg+xml").documentElement.textContent).join("");
+      const fc = await fontCSS(txt);
+      const imgs = [];
+      for (const s of svgs) {
+        const sv = fc ? s.replace(/(<svg[^>]*>)/, "$1<style>".concat(fc, "</style>")) : s;
+        const pg = pages[imgs.length].F;
+        imgs.push(await svgToJpeg2(sv, pg.W, pg.H));
+      }
+      await loadScript2("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+      const { jsPDF } = window.jspdf;
+      let doc = null;
+      pages.forEach((p, i) => {
+        const land = p.F.W > p.F.H;
+        if (!doc) doc = new jsPDF({ orientation: land ? "l" : "p", unit: "mm", format: "a3" });
+        else doc.addPage("a3", land ? "l" : "p");
+        doc.addImage(imgs[i], "JPEG", 0, 0, p.F.W, p.F.H);
+      });
+      const blob = doc.output("blob"), name = (meta.title || "Gia pha").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^\w ]+/g, "").trim() + " A3.pdf";
+      if (lastPdf) URL.revokeObjectURL(lastPdf.url);
+      lastPdf = { blob, name, url: URL.createObjectURL(blob) };
+      msg("Xong: ".concat(pages.length, ' tờ khổ A3, không có đường link ở đầu và chân trang. Bấm "Lưu / gửi file PDF" để lưu vào Tệp, gửi Zalo hoặc in.'));
+      $("pdfOut").innerHTML = '<div class="acts"><button class="btn" id="pdfShare">Lưu / gửi file PDF</button><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="'.concat(lastPdf.url, '" target="_blank" rel="noopener">Mở file PDF</a></div>') + imgs.map((u, i) => '<img src="'.concat(u, '" alt="Tờ ').concat(i + 1, '" style="width:100%;margin-top:12px;border:1px solid var(--line);border-radius:6px">')).join("");
     } catch (e) {
-      toast("Máy này chưa hỗ trợ in");
+      msg("Chưa tạo được bản in: " + (e && e.message || "lỗi") + ". Anh chị kiểm tra mạng rồi thử lại.");
     }
+  }
+  async function sharePdf() {
+    if (!lastPdf) return;
+    const f = new File([lastPdf.blob], lastPdf.name, { type: "application/pdf" });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        await navigator.share({ files: [f], title: lastPdf.name });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    const a = document.createElement("a");
+    a.href = lastPdf.url;
+    a.download = lastPdf.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
   let snapOn = false;
   document.addEventListener("click", async (e) => {
@@ -1317,6 +1437,7 @@ var _a, _b, _c, _d, _e;
     if (ds.del) return removePerson(ds.del);
     if (ds.print) return printOne2(ds.print);
     if (t.id === "prTree" || t.id === "prTree2") return printTree();
+    if (t.id === "pdfShare") return sharePdf();
     if (t.id === "prBook") return printBook2();
     if (ds.g) {
       st.sheet.d.gender = ds.g;
