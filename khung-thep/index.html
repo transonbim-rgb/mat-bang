@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Khung thép</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>body{font:17px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-content:center;padding:24px;text-align:center;color:#0d1430;background:#fff}@media(prefers-color-scheme:dark){body{color:#edf0ff;background:#0b0f1c}}</style>
+</head><body><p id="t">Đang mở…</p><script>
+(async()=>{const t=document.getElementById('t'),k=location.hash.slice(1);
+addEventListener('hashchange',()=>location.reload(),{once:true});
+if(!/^[\w-]{43}$/.test(k)){t.textContent='Trang này cần link riêng. Hãy mở bằng đúng link được gửi, đủ cả phần sau dấu #.';return}
+let b;try{const r=await fetch('app.bin');if(!r.ok)throw 0;b=await r.arrayBuffer()}catch{t.textContent='Chưa tải được app. Kiểm tra mạng rồi mở lại.';return}
+let h;try{const s=atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='),v=Uint8Array.from(s,c=>c.charCodeAt(0));
+const key=await crypto.subtle.importKey('raw',v,'AES-GCM',false,['decrypt']);h=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12)))}catch{t.textContent='Link không đúng hoặc đã được đổi. Hãy xin lại link mới.';return}
+document.open();document.write(h);document.close()})();
+</script></body></html>
