@@ -1,5 +1,5 @@
 // Co mang thi lay ban moi, mat mang (hoac cho qua 4 giay) thi dung ban da luu tren may
-const KHO='khung-thep-2dc19ce381',TEP=['./','app.bin','icon-192.png'];
+const KHO='khung-thep-24305ca408',TEP=['./','app.bin','icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(KHO).then(c=>c.addAll(TEP.map(t=>new Request(t,{cache:'reload'})))).then(()=>self.skipWaiting())));
 // Kho dung chung cho ca ten mien github.io: chi don kho cua app nay
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('khung-thep-')&&x!==KHO).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
